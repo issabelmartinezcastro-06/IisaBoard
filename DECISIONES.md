@@ -2,7 +2,7 @@
 
 App para gestionar tareas pendientes con post-its, en el móvil (Android) y en el ordenador, sincronizada en tiempo real. Sustituye al grupo de WhatsApp "Proyectos" donde Isabel se apunta las tareas, y amplía el portfolio con una app.
 
-Decisiones tomadas el 13/12/2026. Todavía no hay código ni repositorio.
+Decisiones tomadas el 13/12/2026. Todavía no hay código; el repositorio se creó el 14/12/2026.
 
 ## Boceto
 
