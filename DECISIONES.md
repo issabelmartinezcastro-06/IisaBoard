@@ -19,10 +19,14 @@ Maquetas aprobadas: [`diseno/maquetas.html`](diseno/maquetas.html) (se abren en 
 - Estética del portfolio iisacasstro: sus colores, Bricolage Grotesque y pinzas rosas.
 - Fondo de pizarra blanca con marco, sombras y restos de borrado.
 - "IisaBoard" y los títulos de proyecto, en rotulador de pizarra azul (Permanent Marker).
+- Botones como los de IisaRAW: píldoras de color, borde oscuro y sombra sólida; se hunden al pulsarlos. También los de cambiar el estado.
+- Carpetas con pestaña, papeles asomando, pinza y, en el móvil, contador de pendientes.
 - Post-its de papel con la esquina doblada: azul (pendiente), amarillo (en proceso) y verde (hecho). Sin títulos de estado.
 - Los tres colores deben verse a la vez, y no debe agobiar cuando hay muchos pendientes.
 - **Ordenador:** respeta el boceto inicial en las tres pantallas.
-- **Móvil, inicio:** carpetas en lista, total de pendientes, hoja de notas y barra abajo.
+- Colores: la paleta del portfolio, con verde para "hecho" y los commits.
+- En el móvil, margen entre los post-its y el marco.
+- **Móvil, inicio:** carpetas de dos en dos, total de pendientes, hoja de notas y barra abajo.
 - **Móvil, proyecto:** tres columnas, con como mucho tres post-its visibles por columna y el resto en un sobre.
 - **Móvil, stats:** calendario mes a mes, con flechas, y debajo los post-its completados. La gráfica de commits queda solo en el ordenador.
 - Opciones de la barra: propuesta Inicio, Bandeja, Proyectos, Stats y Ajustes, sin confirmar.

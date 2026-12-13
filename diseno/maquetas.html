@@ -6,39 +6,49 @@
 <title>IisaBoard · maquetas</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap">
 <style>
-body{margin:0;padding:24px;background:#fbf6e8;color:#1d1829;font-family:'Bricolage Grotesque',system-ui,sans-serif}
+:root{--bg:oklch(0.975 0.025 90);--ink:oklch(0.2 0.03 290);--pink:oklch(0.78 0.16 0);--yellow:oklch(0.9 0.17 95);--violet:oklch(0.7 0.17 295);--mint:oklch(0.86 0.13 165);--orange:oklch(0.9 0.08 62);--sky:oklch(0.83 0.11 230);--royal:oklch(0.5 0.2 265)}
+body{margin:0;padding:24px;background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,sans-serif}
 main{max-width:760px;margin:0 auto}
 h1,h2{font-weight:700}
 h2{margin:32px 0 8px;font-size:18px}
 h3{font-size:14px;margin:16px 0 8px}
-.mk{font-family:'Permanent Marker',cursive;color:#22409a;font-weight:400}
-.board{border:8px solid #b8bfc8;outline:2px solid #1d1829;outline-offset:-10px;box-sizing:border-box;overflow:hidden;position:relative;background:linear-gradient(125deg,#fff 0%,#e9edf1 28%,#fff 45%,#fff 68%,#e6eaef 84%,#fbfcfd 100%)}
+.mk{font-family:'Permanent Marker',cursive;color:var(--royal);font-weight:400}
+.board{border:8px solid #b8bfc8;outline:2px solid var(--ink);outline-offset:-10px;box-sizing:border-box;overflow:hidden;position:relative;background:linear-gradient(125deg,#fff 0%,#e9edf1 28%,#fff 45%,#fff 68%,#e6eaef 84%,#fbfcfd 100%)}
 .pc{height:350px;border-radius:14px;display:grid;grid-template-columns:130px minmax(0,1fr)}
 .phones{display:flex;flex-wrap:wrap;gap:24px}
 .ph{width:270px;height:500px;border-radius:24px}
-.sb{border-right:2px solid #22409a;padding-top:8px}
-.u{display:flex;align-items:center;gap:7px;padding:0 10px 10px;border-bottom:2px solid #22409a;font-size:13px;font-weight:700}
-.u i{width:16px;height:16px;border-radius:50%;border:2px solid #22409a}
-.li{height:5px;border-radius:3px;background:#22409a;opacity:.55;margin:28px 18px 0}
+.sb{border-right:2px solid var(--royal);padding-top:8px}
+.u{padding:0 10px 12px;border-bottom:2px solid var(--royal)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:2px solid var(--ink);border-radius:99px;box-shadow:4px 4px 0 #d6d0c8;font-weight:800;font-size:12px;padding:5px 10px;color:var(--ink);box-sizing:border-box}
+.btn.on{box-shadow:none;transform:translate(3px,3px)}
+.btn.round{width:30px;height:30px;padding:0;font-size:18px;font-family:'Bricolage Grotesque',sans-serif}
+.u i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);background:#fff}
+.li{height:16px;border:2px solid var(--ink);border-radius:99px;box-shadow:3px 3px 0 #d6d0c8;margin:20px 16px 0}
 .ct{position:absolute;right:16px;top:12px;font-size:12px;letter-spacing:5px}
 .tt{font-size:26px;text-align:center;margin-top:8px;line-height:1.3}
 .line{display:block;margin:0 auto}
-.fo{height:58px;position:relative;margin-top:14px;border-radius:0 8px 8px 8px;box-shadow:0 4px 8px rgba(20,20,40,.22);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
-.fo::before{content:'';position:absolute;left:0;top:-10px;width:46%;height:10px;border-radius:8px 8px 0 0;background:inherit}
-.fo.row{height:52px;margin-top:18px;justify-content:space-between;padding:0 12px}
+.fo{position:relative;height:74px;margin-top:16px;font-size:13px;font-weight:800}
+.fo .tab{position:absolute;top:-11px;left:0;width:45%;height:15px;border:2px solid var(--ink);border-bottom:0;border-radius:10px 10px 0 0;box-sizing:border-box}
+.fo .back{position:absolute;inset:0;border:2px solid var(--ink);border-radius:0 10px 10px 10px;box-shadow:5px 5px 0 #d6d0c8;box-sizing:border-box}
+.fo .paper{position:absolute;top:6px;height:32px;border:1.5px solid var(--ink);border-radius:3px}
+.fo .front{position:absolute;left:0;right:0;bottom:0;height:68%;border:2px solid var(--ink);border-radius:6px 6px 10px 10px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;z-index:2}
+.fo .clip{position:absolute;right:24px;top:12px;width:10px;height:22px;border-radius:3px;background:var(--pink);border:2px solid var(--ink);z-index:3}
+.fo .count{position:absolute;right:-6px;bottom:-6px;width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);background:var(--yellow);display:flex;align-items:center;justify-content:center;font-size:12px;box-sizing:border-box;z-index:3}
+.phones .fo{height:72px;margin-top:16px}
+.folders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;padding:0 20px}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;padding:20px 28px 0}
 .sheet{position:relative;background:repeating-linear-gradient(#fffef8 0 23px,#bcd6ea 23px 24px);box-shadow:0 4px 9px rgba(20,20,40,.22);font-size:12px;line-height:24px;padding:24px 18px 0}
 .rings{position:absolute;top:-7px;left:14px;right:14px;display:flex;justify-content:space-between}
 .rings i{width:11px;height:14px;border-radius:6px;border:2px solid #6f7682;background:#fff}
 .pw{position:relative;filter:drop-shadow(0 3px 3px rgba(20,20,40,.25));margin-bottom:14px}
-.pin{position:absolute;z-index:2;top:-8px;left:50%;margin-left:-4px;width:8px;height:18px;border-radius:2px;background:#ff8fbd;border:1.5px solid #1d1829}
+.pin{position:absolute;z-index:2;top:-8px;left:50%;margin-left:-4px;width:8px;height:18px;border-radius:2px;background:var(--pink);border:1.5px solid var(--ink)}
 .n{font-size:11px;line-height:1.25;padding:13px 7px 8px;min-height:58px;box-sizing:border-box;position:relative;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%)}
 .n::after{content:'';position:absolute;right:0;bottom:0;border-style:solid;border-width:13px 13px 0 0;border-color:rgba(0,0,0,.18) transparent transparent transparent}
-.s{background:#a9dbf6}.y{background:#ffe96b}.m{background:#aef0cf}
-.env{font-size:11px;text-align:center;padding:8px 2px;background:#e8d5b5;box-shadow:0 3px 5px rgba(0,0,0,.2)}
-.plus{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;text-align:center;font-size:26px;line-height:42px;background:#ff8fbd;border:2px solid #1d1829}
-.nav{position:absolute;left:0;right:0;bottom:0;height:46px;border-top:2px solid #1d1829;background:#fff;display:flex;justify-content:space-around;align-items:center;font-size:11px}
-.cells{display:grid;grid-template-rows:repeat(5,9px);grid-auto-flow:column;gap:3px;border:2px solid #1d1829;border-radius:6px;padding:5px}
+.s{background:var(--sky)}.y{background:var(--yellow)}.m{background:var(--mint)}
+.env{font-size:11px;text-align:center;padding:8px 2px;background:var(--orange);box-shadow:0 3px 5px rgba(0,0,0,.2)}
+.plus{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;text-align:center;font-size:26px;line-height:40px;background:var(--pink);border:2px solid var(--ink);box-shadow:4px 4px 0 #d6d0c8}
+.nav{position:absolute;left:0;right:0;bottom:0;height:54px;border-top:2px solid var(--ink);background:#fff;display:flex;justify-content:space-around;align-items:center}
+.cells{display:grid;grid-template-rows:repeat(5,9px);grid-auto-flow:column;gap:3px;border:2px solid var(--ink);border-radius:6px;padding:5px}
 .cells i{width:9px;height:9px;border-radius:2px}
 .mon{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:0 14px}
 .mon i{height:24px;border-radius:4px;font-style:normal;font-size:11px;text-align:center;line-height:24px}
@@ -55,25 +65,27 @@ h3{font-size:14px;margin:16px 0 8px}
 </main>
 <script>
 const controls = '<div class="ct">&#9679;&#9679;&#9679;&#10005;</div>';
-const sidebar = t => `<div class="sb"><div class="u"><i></i>${t}</div>${'<div class="li"></div>'.repeat(5)}</div>`;
+const sidebar = t => `<div class="sb"><div class="u"><span class="btn" style="background:var(--mint);width:100%"><i></i>${t}</span></div>${['var(--yellow)', 'var(--sky)', 'var(--violet)', 'var(--pink)', 'var(--mint)'].map(c => `<div class="li" style="background:${c}"></div>`).join('')}</div>`;
 const note = (c, t, pinned = true) => `<div class="pw">${pinned ? '<i class="pin"></i>' : ''}<div class="n ${c}">${t}</div></div>`;
-const underline = '<svg class="line" width="150" height="10" aria-hidden="true"><path d="M6 6 q40 -5 70 -2 t68 -1" fill="none" stroke="#22409a" stroke-width="2.5" stroke-linecap="round" opacity=".8"/></svg>';
+const underline = '<svg class="line" width="150" height="10" aria-hidden="true"><path d="M6 6 q40 -5 70 -2 t68 -1" fill="none" stroke="var(--royal)" stroke-width="2.5" stroke-linecap="round" opacity=".8"/></svg>';
 const title = t => `<div class="mk tt">${t}</div>${underline}`;
 const notes = '<div class="rings">' + '<i></i>'.repeat(8) + '</div>Probar el login en el móvil<br>Preguntar por las fotos<br>Idea: widget';
-const projects = [['Portfolio', '#ffb3d0', 4], ['STL', '#c9b3ff', 7], ['Artedecó', '#ffd2a6', 2]];
+const projects = [['Portfolio', 'var(--pink)', 'color-mix(in oklch,var(--pink),var(--ink) 14%)', 4], ['STL', 'var(--violet)', 'color-mix(in oklch,var(--violet),var(--ink) 14%)', 7], ['Artedecó', 'var(--orange)', 'color-mix(in oklch,var(--orange),var(--ink) 14%)', 2], ['IisaRAW', 'var(--sky)', 'color-mix(in oklch,var(--sky),var(--ink) 14%)', 3]];
+// La carpeta del inicio en móvil enseña además cuántas tareas quedan.
+const folder = ([name, color, dark, pending], count) => `<div class="fo"><div class="tab" style="background:${dark}"></div><div class="back" style="background:${dark}"></div><div class="paper" style="left:14px;right:30px;background:var(--sky);transform:rotate(-4deg)"></div><div class="paper" style="left:34px;right:14px;background:color-mix(in oklch,var(--yellow) 55%,white);transform:rotate(3deg)"></div><div class="front" style="background:${color}">${name}</div><i class="clip"></i>${count ? `<span class="count">${pending}</span>` : ''}</div>`;
 
-const home = `<div class="row3" style="padding-top:42px">${projects.map(p => `<div class="fo" style="background:${p[1]}">${p[0]}</div>`).join('')}</div>
+const home = `<div class="row3" style="padding-top:42px">${projects.slice(0, 3).map(p => folder(p, false)).join('')}</div>
 <div class="sheet" style="margin:34px 26px 0;height:165px">${notes}</div>`;
 
 const project = `${title('Proyecto A')}
 <div class="row3" style="padding-top:12px">${note('s', 'Crear login')}${note('y', 'Diseño pizarra')}${note('m', 'Boceto')}</div>
 <div class="row3" style="padding-top:8px">${note('s', 'Icono app (20/12)')}</div>`;
 
-const shades = ['#e6eaef', '#bfe8c8', '#6fcf8d', '#2f9e5b'];
+const shades = ['#e6eaef', 'color-mix(in oklch,var(--mint) 55%,white)', 'var(--mint)', 'color-mix(in oklch,var(--mint),var(--ink) 35%)'];
 const cells = Array.from({length: 60}, (_, i) => `<i style="background:${shades[(i * 7 + i % 5) % 4]}"></i>`).join('');
 const stats = `<div class="mk tt">STATS</div><div class="mk" style="margin-left:22px">Commits</div>
 <div style="display:flex;gap:16px;padding:6px 22px 0;align-items:flex-end">
-<div style="display:flex;gap:4px;align-items:flex-end;height:90px;border-bottom:2px solid #1d1829">${[40, 75, 28, 58].map(h => `<div style="width:22px;height:${h}px;background:#8fc4f0"></div>`).join('')}</div>
+<div style="display:flex;gap:4px;align-items:flex-end;height:90px;border-bottom:2px solid var(--ink)">${[40, 75, 28, 58].map(h => `<div style="width:22px;height:${h}px;background:var(--sky)"></div>`).join('')}</div>
 <div style="display:grid;grid-template-columns:26px auto;column-gap:6px;font-size:11px"><div></div><div style="display:flex;justify-content:space-between"><span>Ene</span><span>Feb</span><span>Mar</span></div>
 <div style="display:flex;flex-direction:column;justify-content:space-between"><span>Lun</span><span>Mié</span><span>Dom</span></div><div class="cells">${cells}</div></div></div>
 <div class="mk" style="margin:18px 0 8px 22px">Tareas completadas</div>
@@ -83,13 +95,13 @@ document.getElementById('pc').innerHTML = [['Inicio', 'Login', home], ['Proyecto
   .map(([name, user, body]) => `<h3>${name}</h3><div class="board pc">${sidebar(user)}<div>${body}</div>${controls}</div>`).join('');
 
 const phoneHome = `${title('IisaBoard')}<div style="text-align:center;font-size:11px">16 pendientes</div>
-<div style="padding:0 16px">${projects.map(p => `<div class="fo row" style="background:${p[1]}"><span>${p[0]}</span><span>${p[2]}</span></div>`).join('')}</div>
-<div class="sheet" style="position:absolute;left:12px;right:12px;bottom:58px;height:110px">${notes}</div>
-<div class="nav"><span style="font-weight:700;background:#ffe96b;padding:3px 8px;border-radius:99px">Inicio</span><span>Bandeja</span><span>Stats</span><span>Cuenta</span></div>`;
+<div class="folders">${projects.map(p => folder(p, true)).join('')}</div>
+<div class="sheet" style="position:absolute;left:12px;right:12px;bottom:62px;height:96px">${notes}</div>
+<div class="nav"><span class="btn on" style="background:var(--yellow)">Inicio</span><span class="btn" style="background:var(--sky)">Bandeja</span><span class="btn" style="background:var(--violet)">Stats</span><span class="btn" style="background:var(--mint)">Cuenta</span></div>`;
 
 const column = html => `<div>${html}</div>`;
 const phoneProject = `${title('Proyecto A')}
-<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:16px 6px 0">
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:18px 16px 0">
 ${column(note('s', 'Crear login') + note('s', 'Icono app (20/12)') + '<div class="env">Sobre: 6</div>')}
 ${column(note('y', 'Diseño pizarra'))}
 ${column(note('m', 'Boceto') + note('m', 'Elegir nombre'))}
@@ -98,10 +110,10 @@ ${column(note('m', 'Boceto') + note('m', 'Elegir nombre'))}
 // Diciembre de 2026 empieza en martes: una celda vacía antes del día 1.
 const days = Array.from({length: 31}, (_, i) => `<i style="background:${shades[i + 1 > 14 ? 0 : ((i + 1) * 3) % 4]}">${i + 1}</i>`).join('');
 const phoneStats = `<div class="mk tt">STATS</div>
-<div class="mk" style="text-align:center;margin:8px 0">&#8249; Diciembre 2026 &#8250;</div>
+<div class="mk" style="text-align:center;margin:8px 0"><span class="btn round" style="background:var(--violet)">&#8249;</span> &nbsp;Diciembre 2026&nbsp; <span class="btn round" style="background:var(--violet)">&#8250;</span></div>
 <div class="mon"><span></span>${days}</div>
 <div class="mk" style="margin:16px 0 8px 14px">Tareas completadas</div>
-<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px;padding:0 14px">${['Boceto', 'Nombre', 'Repositorio', 'Estilo', 'Maquetas', 'Fuentes'].map(t => note('m', t, false)).join('')}</div>`;
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px;padding:0 22px">${['Boceto', 'Nombre', 'Repositorio', 'Estilo', 'Maquetas', 'Fuentes'].map(t => note('m', t, false)).join('')}</div>`;
 
 document.getElementById('movil').innerHTML = [['Inicio', phoneHome], ['Proyecto', phoneProject], ['Stats', phoneStats]]
   .map(([name, body]) => `<div><h3>${name}</h3><div class="board ph">${body}</div></div>`).join('');
