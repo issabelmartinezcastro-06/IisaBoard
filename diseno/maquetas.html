@@ -40,6 +40,8 @@ h3{font-size:14px;margin:16px 0 8px}
 .nav{position:absolute;left:0;right:0;bottom:0;height:46px;border-top:2px solid #1d1829;background:#fff;display:flex;justify-content:space-around;align-items:center;font-size:11px}
 .cells{display:grid;grid-template-rows:repeat(5,9px);grid-auto-flow:column;gap:3px;border:2px solid #1d1829;border-radius:6px;padding:5px}
 .cells i{width:9px;height:9px;border-radius:2px}
+.mon{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:0 14px}
+.mon i{height:24px;border-radius:4px;font-style:normal;font-size:11px;text-align:center;line-height:24px}
 </style>
 </head>
 <body>
@@ -49,7 +51,6 @@ h3{font-size:14px;margin:16px 0 8px}
 <h2>Ordenador</h2>
 <div id="pc"></div>
 <h2>Móvil</h2>
-<p>Faltan por dibujar las stats.</p>
 <div class="phones" id="movil"></div>
 </main>
 <script>
@@ -94,7 +95,15 @@ ${column(note('y', 'Diseño pizarra'))}
 ${column(note('m', 'Boceto') + note('m', 'Elegir nombre'))}
 </div><div class="plus">+</div>`;
 
-document.getElementById('movil').innerHTML = [['Inicio', phoneHome], ['Proyecto', phoneProject]]
+// Diciembre de 2026 empieza en martes: una celda vacía antes del día 1.
+const days = Array.from({length: 31}, (_, i) => `<i style="background:${shades[i + 1 > 14 ? 0 : ((i + 1) * 3) % 4]}">${i + 1}</i>`).join('');
+const phoneStats = `<div class="mk tt">STATS</div>
+<div class="mk" style="text-align:center;margin:8px 0">&#8249; Diciembre 2026 &#8250;</div>
+<div class="mon"><span></span>${days}</div>
+<div class="mk" style="margin:16px 0 8px 14px">Tareas completadas</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px;padding:0 14px">${['Boceto', 'Nombre', 'Repositorio', 'Estilo', 'Maquetas', 'Fuentes'].map(t => note('m', t, false)).join('')}</div>`;
+
+document.getElementById('movil').innerHTML = [['Inicio', phoneHome], ['Proyecto', phoneProject], ['Stats', phoneStats]]
   .map(([name, body]) => `<div><h3>${name}</h3><div class="board ph">${body}</div></div>`).join('');
 </script>
 </body>

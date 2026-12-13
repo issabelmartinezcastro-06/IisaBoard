@@ -24,7 +24,7 @@ Maquetas aprobadas: [`diseno/maquetas.html`](diseno/maquetas.html) (se abren en 
 - **Ordenador:** respeta el boceto inicial en las tres pantallas.
 - **Móvil, inicio:** carpetas en lista, total de pendientes, hoja de notas y barra abajo.
 - **Móvil, proyecto:** tres columnas, con como mucho tres post-its visibles por columna y el resto en un sobre.
-- **Móvil, stats:** por dibujar.
+- **Móvil, stats:** calendario mes a mes, con flechas, y debajo los post-its completados. La gráfica de commits queda solo en el ordenador.
 - Opciones de la barra: propuesta Inicio, Bandeja, Proyectos, Stats y Ajustes, sin confirmar.
 
 ## Post-its
