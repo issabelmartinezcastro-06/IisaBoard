@@ -14,12 +14,18 @@ Decisiones tomadas el 13/12/2026. Todavía no hay código; el repositorio se cre
 
 ## Diseño
 
-- Fondo de pizarra blanca de rotulador.
-- Estética del portfolio iisacasstro y del artefacto "Mis skills y herramientas".
-- Los tres colores de estado deben verse a la vez, de un vistazo.
-- No debe agobiar cuando hay muchos pendientes.
-- Vista móvil: **tres columnas**, con como mucho tres post-its visibles por columna y el resto en un sobre.
-- Barra lateral propuesta: Inicio, Bandeja, Proyectos, Stats y Ajustes.
+Maquetas aprobadas: [`diseno/maquetas.html`](diseno/maquetas.html) (se abren en el navegador).
+
+- Estética del portfolio iisacasstro: sus colores, Bricolage Grotesque y pinzas rosas.
+- Fondo de pizarra blanca con marco, sombras y restos de borrado.
+- "IisaBoard" y los títulos de proyecto, en rotulador de pizarra azul (Permanent Marker).
+- Post-its de papel con la esquina doblada: azul (pendiente), amarillo (en proceso) y verde (hecho). Sin títulos de estado.
+- Los tres colores deben verse a la vez, y no debe agobiar cuando hay muchos pendientes.
+- **Ordenador:** respeta el boceto inicial en las tres pantallas.
+- **Móvil, inicio:** carpetas en lista, total de pendientes, hoja de notas y barra abajo.
+- **Móvil, proyecto:** tres columnas, con como mucho tres post-its visibles por columna y el resto en un sobre.
+- **Móvil, stats:** por dibujar.
+- Opciones de la barra: propuesta Inicio, Bandeja, Proyectos, Stats y Ajustes, sin confirmar.
 
 ## Post-its
 
@@ -55,7 +61,6 @@ Decisiones tomadas el 13/12/2026. Todavía no hay código; el repositorio se cre
 
 ## Sin decidir
 
-- Colores de los tres estados (propuesta: azul pendiente, amarillo en proceso, verde hecho).
 - Qué tres post-its se ven por columna (propuesta: primero la fecha límite más cercana).
 - Cómo se vinculan al correo los datos y qué métodos de login habrá (propuesta: GitHub y correo).
 - Commits de repositorios en GitLab, para una segunda fase.

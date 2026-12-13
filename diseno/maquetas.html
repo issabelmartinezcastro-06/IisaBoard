@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IisaBoard · maquetas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap">
+<style>
+body{margin:0;padding:24px;background:#fbf6e8;color:#1d1829;font-family:'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:760px;margin:0 auto}
+h1,h2{font-weight:700}
+h2{margin:32px 0 8px;font-size:18px}
+h3{font-size:14px;margin:16px 0 8px}
+.mk{font-family:'Permanent Marker',cursive;color:#22409a;font-weight:400}
+.board{border:8px solid #b8bfc8;outline:2px solid #1d1829;outline-offset:-10px;box-sizing:border-box;overflow:hidden;position:relative;background:linear-gradient(125deg,#fff 0%,#e9edf1 28%,#fff 45%,#fff 68%,#e6eaef 84%,#fbfcfd 100%)}
+.pc{height:350px;border-radius:14px;display:grid;grid-template-columns:130px minmax(0,1fr)}
+.phones{display:flex;flex-wrap:wrap;gap:24px}
+.ph{width:270px;height:500px;border-radius:24px}
+.sb{border-right:2px solid #22409a;padding-top:8px}
+.u{display:flex;align-items:center;gap:7px;padding:0 10px 10px;border-bottom:2px solid #22409a;font-size:13px;font-weight:700}
+.u i{width:16px;height:16px;border-radius:50%;border:2px solid #22409a}
+.li{height:5px;border-radius:3px;background:#22409a;opacity:.55;margin:28px 18px 0}
+.ct{position:absolute;right:16px;top:12px;font-size:12px;letter-spacing:5px}
+.tt{font-size:26px;text-align:center;margin-top:8px;line-height:1.3}
+.line{display:block;margin:0 auto}
+.fo{height:58px;position:relative;margin-top:14px;border-radius:0 8px 8px 8px;box-shadow:0 4px 8px rgba(20,20,40,.22);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.fo::before{content:'';position:absolute;left:0;top:-10px;width:46%;height:10px;border-radius:8px 8px 0 0;background:inherit}
+.fo.row{height:52px;margin-top:18px;justify-content:space-between;padding:0 12px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;padding:20px 28px 0}
+.sheet{position:relative;background:repeating-linear-gradient(#fffef8 0 23px,#bcd6ea 23px 24px);box-shadow:0 4px 9px rgba(20,20,40,.22);font-size:12px;line-height:24px;padding:24px 18px 0}
+.rings{position:absolute;top:-7px;left:14px;right:14px;display:flex;justify-content:space-between}
+.rings i{width:11px;height:14px;border-radius:6px;border:2px solid #6f7682;background:#fff}
+.pw{position:relative;filter:drop-shadow(0 3px 3px rgba(20,20,40,.25));margin-bottom:14px}
+.pin{position:absolute;z-index:2;top:-8px;left:50%;margin-left:-4px;width:8px;height:18px;border-radius:2px;background:#ff8fbd;border:1.5px solid #1d1829}
+.n{font-size:11px;line-height:1.25;padding:13px 7px 8px;min-height:58px;box-sizing:border-box;position:relative;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%)}
+.n::after{content:'';position:absolute;right:0;bottom:0;border-style:solid;border-width:13px 13px 0 0;border-color:rgba(0,0,0,.18) transparent transparent transparent}
+.s{background:#a9dbf6}.y{background:#ffe96b}.m{background:#aef0cf}
+.env{font-size:11px;text-align:center;padding:8px 2px;background:#e8d5b5;box-shadow:0 3px 5px rgba(0,0,0,.2)}
+.plus{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;text-align:center;font-size:26px;line-height:42px;background:#ff8fbd;border:2px solid #1d1829}
+.nav{position:absolute;left:0;right:0;bottom:0;height:46px;border-top:2px solid #1d1829;background:#fff;display:flex;justify-content:space-around;align-items:center;font-size:11px}
+.cells{display:grid;grid-template-rows:repeat(5,9px);grid-auto-flow:column;gap:3px;border:2px solid #1d1829;border-radius:6px;padding:5px}
+.cells i{width:9px;height:9px;border-radius:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>IisaBoard · maquetas</h1>
+<p>Pantallas aprobadas el 14/12/2026. Los nombres, las tareas y los datos son de ejemplo.</p>
+<h2>Ordenador</h2>
+<div id="pc"></div>
+<h2>Móvil</h2>
+<p>Faltan por dibujar las stats.</p>
+<div class="phones" id="movil"></div>
+</main>
+<script>
+const controls = '<div class="ct">&#9679;&#9679;&#9679;&#10005;</div>';
+const sidebar = t => `<div class="sb"><div class="u"><i></i>${t}</div>${'<div class="li"></div>'.repeat(5)}</div>`;
+const note = (c, t, pinned = true) => `<div class="pw">${pinned ? '<i class="pin"></i>' : ''}<div class="n ${c}">${t}</div></div>`;
+const underline = '<svg class="line" width="150" height="10" aria-hidden="true"><path d="M6 6 q40 -5 70 -2 t68 -1" fill="none" stroke="#22409a" stroke-width="2.5" stroke-linecap="round" opacity=".8"/></svg>';
+const title = t => `<div class="mk tt">${t}</div>${underline}`;
+const notes = '<div class="rings">' + '<i></i>'.repeat(8) + '</div>Probar el login en el móvil<br>Preguntar por las fotos<br>Idea: widget';
+const projects = [['Portfolio', '#ffb3d0', 4], ['STL', '#c9b3ff', 7], ['Artedecó', '#ffd2a6', 2]];
+
+const home = `<div class="row3" style="padding-top:42px">${projects.map(p => `<div class="fo" style="background:${p[1]}">${p[0]}</div>`).join('')}</div>
+<div class="sheet" style="margin:34px 26px 0;height:165px">${notes}</div>`;
+
+const project = `${title('Proyecto A')}
+<div class="row3" style="padding-top:12px">${note('s', 'Crear login')}${note('y', 'Diseño pizarra')}${note('m', 'Boceto')}</div>
+<div class="row3" style="padding-top:8px">${note('s', 'Icono app (20/12)')}</div>`;
+
+const shades = ['#e6eaef', '#bfe8c8', '#6fcf8d', '#2f9e5b'];
+const cells = Array.from({length: 60}, (_, i) => `<i style="background:${shades[(i * 7 + i % 5) % 4]}"></i>`).join('');
+const stats = `<div class="mk tt">STATS</div><div class="mk" style="margin-left:22px">Commits</div>
+<div style="display:flex;gap:16px;padding:6px 22px 0;align-items:flex-end">
+<div style="display:flex;gap:4px;align-items:flex-end;height:90px;border-bottom:2px solid #1d1829">${[40, 75, 28, 58].map(h => `<div style="width:22px;height:${h}px;background:#8fc4f0"></div>`).join('')}</div>
+<div style="display:grid;grid-template-columns:26px auto;column-gap:6px;font-size:11px"><div></div><div style="display:flex;justify-content:space-between"><span>Ene</span><span>Feb</span><span>Mar</span></div>
+<div style="display:flex;flex-direction:column;justify-content:space-between"><span>Lun</span><span>Mié</span><span>Dom</span></div><div class="cells">${cells}</div></div></div>
+<div class="mk" style="margin:18px 0 8px 22px">Tareas completadas</div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:0 22px">${['Boceto', 'Nombre', 'Repositorio', 'Estilo'].map(t => note('m', t, false)).join('')}</div>`;
+
+document.getElementById('pc').innerHTML = [['Inicio', 'Login', home], ['Proyecto', 'Cuenta', project], ['Stats', 'Cuenta', stats]]
+  .map(([name, user, body]) => `<h3>${name}</h3><div class="board pc">${sidebar(user)}<div>${body}</div>${controls}</div>`).join('');
+
+const phoneHome = `${title('IisaBoard')}<div style="text-align:center;font-size:11px">16 pendientes</div>
+<div style="padding:0 16px">${projects.map(p => `<div class="fo row" style="background:${p[1]}"><span>${p[0]}</span><span>${p[2]}</span></div>`).join('')}</div>
+<div class="sheet" style="position:absolute;left:12px;right:12px;bottom:58px;height:110px">${notes}</div>
+<div class="nav"><span style="font-weight:700;background:#ffe96b;padding:3px 8px;border-radius:99px">Inicio</span><span>Bandeja</span><span>Stats</span><span>Cuenta</span></div>`;
+
+const column = html => `<div>${html}</div>`;
+const phoneProject = `${title('Proyecto A')}
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:16px 6px 0">
+${column(note('s', 'Crear login') + note('s', 'Icono app (20/12)') + '<div class="env">Sobre: 6</div>')}
+${column(note('y', 'Diseño pizarra'))}
+${column(note('m', 'Boceto') + note('m', 'Elegir nombre'))}
+</div><div class="plus">+</div>`;
+
+document.getElementById('movil').innerHTML = [['Inicio', phoneHome], ['Proyecto', phoneProject]]
+  .map(([name, body]) => `<div><h3>${name}</h3><div class="board ph">${body}</div></div>`).join('');
+</script>
+</body>
+</html>
