@@ -6,7 +6,7 @@ import { nube } from './firebase';
 export type Estado = 'pendiente' | 'proceso' | 'hecho';
 export const estados: Estado[] = ['pendiente', 'proceso', 'hecho'];
 
-export type Carpeta = { id: string; nombre: string };
+export type Carpeta = { id: string; nombre: string; color?: number };
 export type Postit = {
   id: string;
   carpetaId: string;
@@ -16,12 +16,27 @@ export type Postit = {
   creado: number;
 };
 
-type Tablero = { carpetas: Carpeta[]; postits: Postit[] };
+export type Papel = 'alargada' | 'corta' | 'celo';
+export type Letra = 'caveat' | 'kalam' | 'gochi';
+export type Tinta = 'negro' | 'azul';
+// Nota a boli que se deja donde se quiera. x va de 0 a 1 sobre el hueco libre; y, en puntos desde arriba de la zona de notas.
+export type Apunte = {
+  id: string;
+  sitio: string; // 'inicio' o el id de una carpeta
+  texto: string;
+  papel: Papel;
+  letra: Letra;
+  tinta: Tinta;
+  x: number;
+  y: number;
+};
+
+type Tablero = { carpetas: Carpeta[]; postits: Postit[]; apuntes: Apunte[] };
 
 const CLAVE = 'iisaboard.tablero';
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-const VACIO: Tablero = { carpetas: [], postits: [] };
+const VACIO: Tablero = { carpetas: [], postits: [], apuntes: [] };
 const avisar = (error: unknown) => console.error('No se pudo sincronizar', error);
 
 const documento = (uid: string, coleccion: keyof Tablero, id: string) => doc(nube, 'usuarios', uid, coleccion, id);
@@ -35,12 +50,13 @@ const limpiar = <T extends object>(datos: T) =>
 export function useTablero(uid?: string) {
   const [local, setLocal] = useState<Tablero>(VACIO);
   const [localCargado, setLocalCargado] = useState(false);
-  const [remoto, setRemoto] = useState<{ uid?: string; carpetas?: Carpeta[]; postits?: Postit[] }>({});
+  const [remoto, setRemoto] = useState<{ uid?: string } & Partial<Tablero>>({});
 
   useEffect(() => {
     AsyncStorage.getItem(CLAVE)
       .then((guardado) => {
-        if (guardado) setLocal(JSON.parse(guardado));
+        // Lo guardado por versiones anteriores puede no tener todas las listas.
+        if (guardado) setLocal({ ...VACIO, ...JSON.parse(guardado) });
         setLocalCargado(true);
       })
       // Si no se puede leer, no se marca como cargado para no pisar lo guardado.
@@ -65,9 +81,11 @@ export function useTablero(uid?: string) {
       );
     const dejarCarpetas = escuchar('carpetas');
     const dejarPostits = escuchar('postits');
+    const dejarApuntes = escuchar('apuntes');
     return () => {
       dejarCarpetas();
       dejarPostits();
+      dejarApuntes();
       setRemoto({});
     };
   }, [uid]);
@@ -75,29 +93,31 @@ export function useTablero(uid?: string) {
   // Al entrar, lo que se había apuntado sin sesión se sube a la cuenta.
   useEffect(() => {
     if (!uid || !localCargado) return;
-    if (local.carpetas.length === 0 && local.postits.length === 0) return;
+    if (local.carpetas.length === 0 && local.postits.length === 0 && local.apuntes.length === 0) return;
     Promise.all([
       ...local.carpetas.map((c) => setDoc(documento(uid, 'carpetas', c.id), limpiar(c))),
       ...local.postits.map((p) => setDoc(documento(uid, 'postits', p.id), limpiar(p))),
+      ...local.apuntes.map((a) => setDoc(documento(uid, 'apuntes', a.id), limpiar(a))),
     ])
       // Solo se borra del dispositivo cuando la nube confirma que lo tiene.
       .then(() => setLocal(VACIO))
       .catch(avisar);
   }, [uid, localCargado]);
 
-  const remotoListo = remoto.uid === uid && !!remoto.carpetas && !!remoto.postits;
+  const remotoListo = remoto.uid === uid && !!remoto.carpetas && !!remoto.postits && !!remoto.apuntes;
   const tablero: Tablero = uid
     ? {
         carpetas: [...(remoto.carpetas ?? [])].sort((a, b) => a.id.localeCompare(b.id)),
         postits: remoto.postits ?? [],
+        apuntes: remoto.apuntes ?? [],
       }
     : local;
 
   return {
     ...tablero,
     cargado: uid ? remotoListo : localCargado,
-    crearCarpeta: (nombre: string) => {
-      const carpeta = { id: nuevoId(), nombre };
+    crearCarpeta: (nombre: string, color: number) => {
+      const carpeta = { id: nuevoId(), nombre, color };
       if (uid) setDoc(documento(uid, 'carpetas', carpeta.id), carpeta).catch(avisar);
       else setLocal((t) => ({ ...t, carpetas: [...t.carpetas, carpeta] }));
     },
@@ -115,6 +135,19 @@ export function useTablero(uid?: string) {
         Object.entries(cambios).map(([campo, valor]) => [campo, valor === undefined ? deleteField() : valor]),
       );
       updateDoc(documento(uid, 'postits', id), envio).catch(avisar);
+    },
+    crearApunte: (datos: Omit<Apunte, 'id'>) => {
+      const apunte = { ...datos, id: nuevoId() };
+      if (uid) setDoc(documento(uid, 'apuntes', apunte.id), apunte).catch(avisar);
+      else setLocal((t) => ({ ...t, apuntes: [...t.apuntes, apunte] }));
+    },
+    cambiarApunte: (id: string, cambios: Partial<Apunte>) => {
+      if (uid) updateDoc(documento(uid, 'apuntes', id), limpiar(cambios)).catch(avisar);
+      else setLocal((t) => ({ ...t, apuntes: t.apuntes.map((a) => (a.id === id ? { ...a, ...cambios } : a)) }));
+    },
+    borrarApunte: (id: string) => {
+      if (uid) deleteDoc(documento(uid, 'apuntes', id)).catch(avisar);
+      else setLocal((t) => ({ ...t, apuntes: t.apuntes.filter((a) => a.id !== id) }));
     },
     borrarPostit: (id: string) => {
       if (uid) deleteDoc(documento(uid, 'postits', id)).catch(avisar);

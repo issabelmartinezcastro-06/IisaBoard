@@ -20,12 +20,14 @@ export const letra = {
   fuerte: 'BricolageGrotesque_800ExtraBold',
 };
 
-// Color de la carpeta (delante) y de su pestaña (detrás). Se reparten por orden.
+// Color de la carpeta (delante) y de su pestaña (detrás). Se elige al crearla.
 export const coloresCarpeta = [
   { delante: color.pink, detras: '#de77a0' },
   { delante: color.violet, detras: '#9276dc' },
   { delante: color.orange, detras: '#dcb794' },
   { delante: color.sky, detras: '#67b9de' },
+  { delante: color.yellow, detras: '#dcbe32' },
+  { delante: color.mint, detras: '#63cca2' },
 ];
 
 export const colorEstado = {

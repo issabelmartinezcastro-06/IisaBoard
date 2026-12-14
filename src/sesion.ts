@@ -6,8 +6,33 @@ import {
   signOut,
   User,
 } from 'firebase/auth';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-import { sesion } from './firebase';
+import { nube, sesion } from './firebase';
+
+export type Perfil = { nombre?: string; foto?: string };
+
+export const guardarPerfil = (uid: string, datos: Perfil) => setDoc(doc(nube, 'usuarios', uid), datos, { merge: true });
+
+// Los datos de tu perfil, al día en todos tus dispositivos.
+export function usePerfil(uid?: string) {
+  const [perfil, setPerfil] = useState<Perfil>({});
+
+  useEffect(() => {
+    if (!uid) return;
+    const dejar = onSnapshot(
+      doc(nube, 'usuarios', uid),
+      (foto) => setPerfil((foto.data() as Perfil) ?? {}),
+      (error) => console.error('No se pudo leer el perfil', error),
+    );
+    return () => {
+      dejar();
+      setPerfil({});
+    };
+  }, [uid]);
+
+  return perfil;
+}
 
 export function useSesion() {
   const [usuario, setUsuario] = useState<User | null>(null);
@@ -17,7 +42,13 @@ export function useSesion() {
   return {
     usuario,
     entrar: (correo: string, clave: string) => signInWithEmailAndPassword(sesion, correo.trim(), clave),
-    crearCuenta: (correo: string, clave: string) => createUserWithEmailAndPassword(sesion, correo.trim(), clave),
+    crearCuenta: async (correo: string, clave: string, nombre: string) => {
+      const { user } = await createUserWithEmailAndPassword(sesion, correo.trim(), clave);
+      // La cuenta ya existe aunque falle el nombre, así que no se trata como error.
+      setDoc(doc(nube, 'usuarios', user.uid), { nombre: nombre.trim() }, { merge: true }).catch((error) =>
+        console.error('No se pudo guardar el nombre', error),
+      );
+    },
     recuperarClave: (correo: string) => sendPasswordResetEmail(sesion, correo.trim()),
     salir: () => signOut(sesion),
   };

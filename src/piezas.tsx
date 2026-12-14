@@ -1,13 +1,19 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { ReactNode, useRef, useState } from 'react';
+import { Animated, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { color, colorEstado, coloresCarpeta, letra } from './tema';
-import { fechaCorta, Postit } from './datos';
+import { Estado, fechaCorta, Postit } from './datos';
 
-// Pizarra blanca con marco y brillos.
+// Pizarra blanca con brillos y marco de aluminio.
 export function Pizarra({ children }: { children: ReactNode }) {
   return (
-    <View style={estilo.marco}>
+    <LinearGradient
+      colors={['#eef0f3', '#aab1bb', '#dfe3e8', '#9ea6b1']}
+      locations={[0, 0.4, 0.6, 1]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={estilo.marco}
+    >
       <LinearGradient
         colors={['#ffffff', '#e9edf1', '#ffffff', '#ffffff', '#e6eaef', '#fbfcfd']}
         locations={[0, 0.28, 0.45, 0.68, 0.84, 1]}
@@ -17,7 +23,7 @@ export function Pizarra({ children }: { children: ReactNode }) {
       >
         {children}
       </LinearGradient>
-    </View>
+    </LinearGradient>
   );
 }
 
@@ -55,6 +61,32 @@ export function Boton({
     >
       <Text style={[estilo.textoBoton, redondo && estilo.textoRedondo]}>{texto}</Text>
     </Pressable>
+  );
+}
+
+export function Avatar({ foto, tamano }: { foto?: string; tamano: number }) {
+  return (
+    <View style={[estilo.avatar, { width: tamano, height: tamano, borderRadius: tamano / 2 }]}>
+      {foto ? (
+        <Image source={{ uri: foto }} style={estilo.avatarFoto} />
+      ) : (
+        <>
+          <View
+            style={{ width: tamano * 0.3, height: tamano * 0.3, borderRadius: tamano, backgroundColor: color.ink, marginTop: tamano * 0.12 }}
+          />
+          <View
+            style={{
+              width: tamano * 0.6,
+              height: tamano * 0.38,
+              borderTopLeftRadius: tamano,
+              borderTopRightRadius: tamano,
+              backgroundColor: color.ink,
+              marginTop: tamano * 0.05,
+            }}
+          />
+        </>
+      )}
+    </View>
   );
 }
 
@@ -106,19 +138,84 @@ export function CarpetaDibujo({
 }
 
 // Post-it de papel con la esquina doblada y colgado con una pinza.
-export function Nota({ postit, onPress }: { postit: Postit; onPress: () => void }) {
+// Se toca para abrirlo y se arrastra para moverlo.
+export function Nota({
+  postit,
+  alto,
+  onPress,
+  onArrastre,
+  destino,
+  onMover,
+}: {
+  postit: Postit;
+  alto?: number; // fijo en la pizarra del ordenador, para alinear las filas
+  onPress: () => void;
+  onArrastre: (arrastrando: boolean) => void;
+  destino: (dx: number, ancho: number) => Estado; // en qué columna caería si se soltara ahora
+  onMover: (estado: Estado) => void;
+}) {
+  const [previsto, setPrevisto] = useState<Estado>();
   const texto = postit.fecha ? `${postit.texto} (${fechaCorta(postit.fecha)})` : postit.texto;
+  const desplazado = useRef(new Animated.ValueXY()).current;
+  const ancho = useRef(0);
+  const arrastrado = useRef(false);
+  // El gesto se crea una sola vez; aquí encuentra siempre los datos actuales.
+  const actual = useRef({ postit, onArrastre, destino, onMover });
+  actual.current = { postit, onArrastre, destino, onMover };
+
+  const gesto = useRef(
+    PanResponder.create({
+      // En el ordenador vale cualquier dirección. En el móvil solo en horizontal, para poder deslizar la lista.
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        Math.hypot(g.dx, g.dy) > 8 && (Platform.OS === 'web' || Math.abs(g.dx) > Math.abs(g.dy)),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        arrastrado.current = true;
+        actual.current.onArrastre(true);
+      },
+      onPanResponderMove: (_, g) => {
+        desplazado.setValue({ x: g.dx, y: g.dy });
+        setPrevisto(actual.current.destino(g.dx, ancho.current));
+      },
+      onPanResponderRelease: (_, g) => {
+        const { postit, onArrastre, destino, onMover } = actual.current;
+        const estado = destino(g.dx, ancho.current);
+        desplazado.setValue({ x: 0, y: 0 });
+        setPrevisto(undefined);
+        onArrastre(false);
+        if (estado !== postit.estado) onMover(estado);
+      },
+      onPanResponderTerminate: () => {
+        desplazado.setValue({ x: 0, y: 0 });
+        setPrevisto(undefined);
+        actual.current.onArrastre(false);
+      },
+    }),
+  ).current;
+
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={texto} onPress={onPress} style={estilo.notaHueco}>
-      <View style={[estilo.nota, { backgroundColor: colorEstado[postit.estado] }]}>
-        <Text numberOfLines={5} style={estilo.textoNota}>
-          {texto}
-        </Text>
-        <View style={estilo.corte} />
-        <View style={estilo.pliegue} />
-      </View>
-      <View style={estilo.pinza} />
-    </Pressable>
+    <Animated.View
+      {...gesto.panHandlers}
+      onLayout={(e) => (ancho.current = e.nativeEvent.layout.width)}
+      style={[estilo.notaHueco, { transform: desplazado.getTranslateTransform() }]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={texto}
+        onPressIn={() => (arrastrado.current = false)}
+        // En la web, al soltar tras arrastrar llega también un clic: se ignora.
+        onPress={() => !arrastrado.current && onPress()}
+      >
+        <View style={[estilo.nota, { backgroundColor: colorEstado[previsto ?? postit.estado] }, !!alto && { height: alto }]}>
+          <Text selectable={false} numberOfLines={5} style={estilo.textoNota}>
+            {texto}
+          </Text>
+          <View style={estilo.corte} />
+          <View style={estilo.pliegue} />
+        </View>
+        <View style={estilo.pinza} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -138,7 +235,17 @@ export function HojaNotas({ style }: { style?: ViewStyle }) {
 }
 
 const estilo = StyleSheet.create({
-  marco: { flex: 1, borderWidth: 8, borderColor: color.marco, backgroundColor: color.marco },
+  avatar: {
+    alignSelf: 'center',
+    borderWidth: 2,
+    borderColor: color.ink,
+    backgroundColor: color.sky,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarFoto: { width: '100%', height: '100%' },
+  marco: { flex: 1, padding: 11, borderWidth: 2, borderColor: color.ink, borderRadius: 14 },
   pizarra: { flex: 1, borderWidth: 2, borderColor: color.ink, borderRadius: 6, overflow: 'hidden' },
   boton: {
     borderWidth: 2,
@@ -157,7 +264,7 @@ const estilo = StyleSheet.create({
   titulo: { alignItems: 'center', marginTop: 8 },
   textoTitulo: { fontFamily: letra.rotulador, fontSize: 30, color: color.royal, textAlign: 'center', paddingHorizontal: 56 },
   subrayado: { width: 140, height: 3, borderRadius: 2, backgroundColor: color.royal, transform: [{ rotate: '-1deg' }] },
-  carpeta: { height: 80, marginTop: 14 },
+  carpeta: { width: '100%', maxWidth: 180, aspectRatio: 1.5, marginTop: 14 },
   pestana: {
     position: 'absolute',
     top: -11,
@@ -177,7 +284,7 @@ const estilo = StyleSheet.create({
     borderTopLeftRadius: 0,
     boxShadow: `5px 5px 0px ${color.sombra}`,
   },
-  hoja: { position: 'absolute', top: 7, height: 34, borderWidth: 1.5, borderColor: color.ink, borderRadius: 3 },
+  hoja: { position: 'absolute', top: 9, height: '50%', borderWidth: 1.5, borderColor: color.ink, borderRadius: 3 },
   frente: {
     position: 'absolute',
     left: 0,
@@ -195,7 +302,7 @@ const estilo = StyleSheet.create({
   pinzaCarpeta: {
     position: 'absolute',
     right: 24,
-    top: 12,
+    top: '24%',
     width: 11,
     height: 24,
     borderRadius: 3,
