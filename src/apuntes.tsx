@@ -287,7 +287,7 @@ const estilo = StyleSheet.create({
     alignSelf: 'center',
     width: 56,
     height: 18,
-    backgroundColor: 'rgba(255,136,179,0.75)',
+    backgroundColor: 'rgba(255,179,204,0.85)',
     transform: [{ rotate: '-3deg' }],
   },
   contenido: { paddingTop: 24, paddingHorizontal: 10, paddingBottom: 8 },

@@ -2,12 +2,12 @@
 export const color = {
   bg: '#fdf6e4',
   ink: '#161423',
-  pink: '#ff88b3',
-  yellow: '#ffdc3a',
-  violet: '#a785fc',
+  pink: '#ffb3cc',
+  yellow: '#fff0a6',
+  violet: '#c6b3fc',
   mint: '#73ecbc',
   orange: '#ffd3a8',
-  sky: '#75d5ff',
+  sky: '#a9ddf6',
   royal: '#2955d3',
   sombra: '#d6d0c8',
   marco: '#b8bfc8',
@@ -22,11 +22,11 @@ export const letra = {
 
 // Color de la carpeta (delante) y de su pestaña (detrás). Se elige al crearla.
 export const coloresCarpeta = [
-  { delante: color.pink, detras: '#de77a0' },
-  { delante: color.violet, detras: '#9276dc' },
+  { delante: color.pink, detras: '#e592ae' },
+  { delante: color.violet, detras: '#a794de' },
   { delante: color.orange, detras: '#dcb794' },
-  { delante: color.sky, detras: '#67b9de' },
-  { delante: color.yellow, detras: '#dcbe32' },
+  { delante: color.sky, detras: '#8cc3de' },
+  { delante: color.yellow, detras: '#e3d281' },
   { delante: color.mint, detras: '#63cca2' },
 ];
 
