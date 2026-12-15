@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { Carpeta, Estado, estados, ordenar, Postit } from './datos';
 import { Boton, Nota } from './piezas';
 import { color, colorEstado, letra } from './tema';
-import { Text } from './texto';
+import { LETRA_GRANDE, Text, useEscalaLetra } from './texto';
 import { ElegirCarpeta, Ventana } from './ventanas';
 
 export const BANDEJA = 'bandeja'; // hace de carpeta de los post-its que están en la bandeja
@@ -55,6 +55,7 @@ export function VentanaBandeja({
   onCerrar: () => void;
 }) {
   const { height } = useWindowDimensions();
+  const grande = useEscalaLetra() > LETRA_GRANDE; // con letra grande, los post-its van de dos en dos
   const nada = () => {};
   const [elegido, setElegido] = useState<Postit>();
   const [moviendo, setMoviendo] = useState(false);
@@ -98,11 +99,11 @@ export function VentanaBandeja({
     <Ventana titulo={t('Bandeja')} onCerrar={onCerrar}>
       <ScrollView style={{ maxHeight: height - 220 }} contentContainerStyle={estilo.postits}>
         {[...postits].sort(ordenar).map((p) => (
-          <View key={p.id} style={estilo.sitio}>
+          <View key={p.id} style={[estilo.sitio, grande && estilo.sitioMitad]}>
             <Nota postit={p} fija onOpciones={() => setElegido(p)} onPress={nada} onArrastre={nada} destino={() => p.estado} onMover={nada} />
           </View>
         ))}
-        <Pressable accessibilityRole="button" onPress={onCrear} style={[estilo.sitio, estilo.crear]}>
+        <Pressable accessibilityRole="button" onPress={onCrear} style={[estilo.sitio, estilo.crear, grande && estilo.sitioTodo]}>
           <Text style={estilo.textoCrear}>{t('+ Crear post-it')}</Text>
         </Pressable>
       </ScrollView>
@@ -173,6 +174,8 @@ const estilo = StyleSheet.create({
   textoContador: { fontFamily: letra.fuerte, fontSize: 13, color: color.ink },
   postits: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, paddingBottom: 8 },
   sitio: { width: '30%' },
+  sitioMitad: { width: '46%' },
+  sitioTodo: { width: '100%' },
   crear: {
     marginTop: 8,
     minHeight: 72,

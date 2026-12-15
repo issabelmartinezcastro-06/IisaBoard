@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Postit } from './datos';
 import { Boton, NotaHecha, Titulo } from './piezas';
 import { color, letra, nivelesStats } from './tema';
-import { Text } from './texto';
+import { LETRA_GRANDE, Text, useEscalaLetra } from './texto';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'] as const;
 const SEMANAS = 14; // columnas de la gráfica
@@ -31,6 +31,7 @@ export function Stats({
   fallo?: boolean;
 }) {
   const hoy = new Date();
+  const grande = useEscalaLetra() > LETRA_GRANDE; // con letra grande, las tareas completadas van de dos en dos
   const [atras, setAtras] = useState(0); // meses hacia atrás en el calendario
   const mes = new Date(hoy.getFullYear(), hoy.getMonth() - atras, 1);
 
@@ -87,7 +88,7 @@ export function Stats({
       <Text style={[estilo.rotulo, estilo.seccion]}>{t('Tareas completadas')}</Text>
       <View style={estilo.notas}>
         {lista.map((p) => (
-          <View key={p.id} style={ordenador ? estilo.cuarto : estilo.tercio}>
+          <View key={p.id} style={ordenador ? estilo.cuarto : grande ? estilo.mitad : estilo.tercio}>
             <NotaHecha texto={p.texto} />
           </View>
         ))}
@@ -166,6 +167,7 @@ const estilo = StyleSheet.create({
   numero: { fontFamily: letra.texto, fontSize: 11, color: color.ink },
   notas: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16 },
   tercio: { width: `${100 / 3}%`, padding: 5 },
+  mitad: { width: '50%', padding: 5 },
   cuarto: { width: '25%', padding: 8 },
   graficas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 28, paddingHorizontal: 22 },
   barras: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, borderBottomWidth: 2, borderBottomColor: color.ink, paddingHorizontal: 2 },

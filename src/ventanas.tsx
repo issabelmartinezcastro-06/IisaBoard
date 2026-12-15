@@ -1,13 +1,13 @@
 import { t } from './idioma';
 import { ComponentProps, ReactNode, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Carpeta, Estado, estados, fechaCorta, leerFecha, leerHora, Postit } from './datos';
-import { Avatar, Boton } from './piezas';
+import { Carpeta, enlaceCalendario, Estado, estados, fechaCorta, leerFecha, leerHora, Postit } from './datos';
+import { Avatar, Boton, DibujoCalendario } from './piezas';
 import { AjusteFoto } from './ajuste';
 import { elegirFoto, Foto, recortarFoto } from './foto';
 import { codigoDelEnlace, mensajeAlEliminar, mensajeAlRecuperar, mensajeDeError, Perfil, recuperacion } from './sesion';
-import { Text, TextInput } from './texto';
+import { LETRA_GRANDE, Text, TextInput, useEscalaLetra } from './texto';
 import { color, colorEstado, coloresCarpeta, letra, nombreEstado } from './tema';
 
 const nombresColor = ['rosa', 'morado', 'naranja', 'azul', 'amarillo', 'verde'] as const; // mismo orden que coloresCarpeta
@@ -568,18 +568,35 @@ export function VentanaPostit({
   const [aviso, setAviso] = useState('');
   const [borrando, setBorrando] = useState(false);
   const [moviendo, setMoviendo] = useState(false);
+  const grande = useEscalaLetra() > LETRA_GRANDE; // con letra grande, los botones y campos pasan a otra fila
 
-  const guardar = () => {
-    if (!texto.trim()) return setAviso(t('Escribe la tarea.'));
+  // Lo escrito, ya comprobado; si algo falla, avisa y no devuelve nada.
+  const leer = () => {
+    if (!texto.trim()) return void setAviso(t('Escribe la tarea.'));
     // Si la fecha no se ha tocado, se conserva tal cual (con su año).
     const sinCambios = postit?.fecha !== undefined && fecha === fechaCorta(postit.fecha);
     const leida = !fecha.trim() ? undefined : sinCambios ? postit.fecha : leerFecha(fecha);
-    if (leida === null) return setAviso(t('La fecha va como día/mes, por ejemplo 20/12.'));
+    if (leida === null) return void setAviso(t('La fecha va como día/mes, por ejemplo 20/12.'));
     const horaLeida = !hora.trim() ? undefined : leerHora(hora);
-    if (horaLeida === null) return setAviso(t('La hora va así: 17:30.'));
-    if (horaLeida && !leida) return setAviso(t('Para la hora hace falta la fecha.'));
-    onGuardar({ texto: texto.trim(), estado, fecha: leida, hora: horaLeida });
+    if (horaLeida === null) return void setAviso(t('La hora va así: 17:30.'));
+    if (horaLeida && !leida) return void setAviso(t('Para la hora hace falta la fecha.'));
+    setAviso('');
+    return { texto: texto.trim(), estado, fecha: leida, hora: horaLeida };
+  };
+
+  const guardar = () => {
+    const datos = leer();
+    if (!datos) return;
+    onGuardar(datos);
     onCerrar();
+  };
+
+  const alCalendario = () => {
+    const datos = leer();
+    if (!datos?.fecha) return;
+    Linking.openURL(enlaceCalendario(datos.texto, datos.fecha, datos.hora)).catch((error) =>
+      console.error('No se pudo abrir Google Calendar', error),
+    );
   };
 
   if (borrando) {
@@ -613,14 +630,14 @@ export function VentanaPostit({
     <Ventana titulo={postit ? t('Post-it') : t('Nuevo post-it')} onCerrar={onCerrar}>
       {/* En la bandeja, el estado de uno ya creado se cambia desde sus opciones. */}
       {!(postit && onACarpeta) && (
-      <View style={estilo.fila}>
+      <View style={[estilo.fila, grande && estilo.filaAncha]}>
         {estados.map((e) => (
           <Boton
             key={e}
             texto={t(nombreEstado[e])}
             fondo={colorEstado[e]}
             marcado={estado === e}
-            style={estado === e ? estilo.elegido : estilo.opcion}
+            style={{ ...(estado === e ? estilo.elegido : estilo.opcion), ...(grande ? estilo.opcionAncha : {}) }}
             onPress={() => {
               if (!postit) return setEstado(e);
               // En un post-it ya creado, tocar un estado lo mueve al momento.
@@ -642,7 +659,7 @@ export function VentanaPostit({
         onChangeText={setTexto}
         style={[estilo.campo, estilo.alto]}
       />
-      <View style={estilo.fila}>
+      <View style={[estilo.fila, grande && estilo.filaAncha]}>
         <TextInput
           accessibilityLabel={t('Fecha límite, opcional')}
           placeholder={t('Fecha, día/mes')}
@@ -651,7 +668,7 @@ export function VentanaPostit({
           value={fecha}
           onChangeText={setFecha}
           onSubmitEditing={guardar}
-          style={[estilo.campo, estilo.mitad]}
+          style={[estilo.campo, estilo.mitad, grande && estilo.campoAncho]}
         />
         <TextInput
           accessibilityLabel={t('Hora, opcional')}
@@ -661,8 +678,18 @@ export function VentanaPostit({
           value={hora}
           onChangeText={setHora}
           onSubmitEditing={guardar}
-          style={[estilo.campo, estilo.mitad]}
+          style={[estilo.campo, estilo.mitad, grande && estilo.campoMedio]}
         />
+        {!!fecha.trim() && (
+          <Boton
+            texto={t('Añadir a Google Calendar')}
+            dibujo={<DibujoCalendario />}
+            fondo={color.sky}
+            redondo
+            style={estilo.calendario}
+            onPress={alCalendario}
+          />
+        )}
       </View>
       {!!aviso && <Text style={estilo.aviso}>{aviso}</Text>}
       {postit && onACarpeta && <Boton texto={t('Mover a carpeta')} fondo={color.violet} onPress={() => setMoviendo(true)} />}
@@ -714,6 +741,11 @@ const estilo = StyleSheet.create({
   },
   alto: { minHeight: 80, textAlignVertical: 'top' },
   mitad: { flex: 1, minWidth: 0 },
+  filaAncha: { flexWrap: 'wrap' },
+  opcionAncha: { minWidth: '45%' },
+  campoAncho: { minWidth: '100%' },
+  campoMedio: { minWidth: '55%' },
+  calendario: { width: 40, height: 40, alignSelf: 'center' },
   filaClave: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   clave: { flex: 1, minWidth: 0 },
   ojoHueco: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },

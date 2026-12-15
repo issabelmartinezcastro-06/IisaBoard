@@ -4,7 +4,7 @@ import { ComponentRef, ReactNode, Ref, useEffect, useRef, useState } from 'react
 import { Animated, Image, PanResponder, Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import { color, colorEstado, coloresCarpeta, letra } from './tema';
 import { Estado, fechaCorta, Postit } from './datos';
-import { Text } from './texto';
+import { LETRA_GRANDE, Text, useEscalaLetra } from './texto';
 
 // Pizarra blanca con brillos y marco de aluminio.
 export function Pizarra({ children }: { children: ReactNode }) {
@@ -197,6 +197,7 @@ export function Nota({
   onMover: (estado: Estado) => void;
 }) {
   const [previsto, setPrevisto] = useState<Estado>();
+  const grande = useEscalaLetra() > LETRA_GRANDE; // con letra grande, menos margen y más líneas para que quepan las palabras
   const texto = postit.fecha ? `${postit.texto} (${fechaCorta(postit.fecha)})` : postit.texto;
   const desplazado = useRef(new Animated.ValueXY()).current;
   const ancho = useRef(0);
@@ -257,8 +258,10 @@ export function Nota({
         onPress={() => !arrastrado.current && tocar()}
         onLongPress={onOpciones}
       >
-        <View style={[estilo.nota, { backgroundColor: colorEstado[previsto ?? postit.estado] }, !!alto && { height: alto }]}>
-          <Text selectable={false} numberOfLines={5} style={estilo.textoNota}>
+        <View
+          style={[estilo.nota, grande && estilo.notaApretada, { backgroundColor: colorEstado[previsto ?? postit.estado] }, !!alto && { height: alto }]}
+        >
+          <Text selectable={false} numberOfLines={grande ? 9 : 5} android_hyphenationFrequency="normal" style={estilo.textoNota}>
             {texto}
           </Text>
           <View style={estilo.corte} />
@@ -277,6 +280,16 @@ export function DibujoStats() {
       {[9, 18, 13].map((alto) => (
         <View key={alto} style={[estilo.barraStats, { height: alto }]} />
       ))}
+    </View>
+  );
+}
+
+export function DibujoCalendario() {
+  return (
+    <View style={estilo.hojaCalendario}>
+      <View style={estilo.cabezaCalendario} />
+      <View style={[estilo.cruz, { width: 8, height: 2, top: 10, left: 4 }]} />
+      <View style={[estilo.cruz, { width: 2, height: 8, top: 7, left: 7 }]} />
     </View>
   );
 }
@@ -357,6 +370,9 @@ export function HojaNotas({
 }
 
 const estilo = StyleSheet.create({
+  hojaCalendario: { width: 20, height: 20, borderWidth: 2, borderColor: color.ink, borderRadius: 4 },
+  cabezaCalendario: { height: 4, backgroundColor: color.ink },
+  cruz: { position: 'absolute', backgroundColor: color.ink },
   avatar: {
     alignSelf: 'center',
     borderWidth: 2,
@@ -468,6 +484,7 @@ const estilo = StyleSheet.create({
   miniTapa: { flex: 1, borderWidth: 2, borderColor: color.ink, borderRadius: 8, borderTopLeftRadius: 0 },
   notaHueco: { paddingTop: 8, marginBottom: 8 },
   nota: { minHeight: 72, padding: 8, paddingTop: 17, paddingBottom: 11, boxShadow: '0px 3px 6px rgba(20,20,40,0.22)' },
+  notaApretada: { paddingHorizontal: 5 },
   textoNota: { fontFamily: letra.texto, fontSize: 13, lineHeight: 16, color: color.ink },
   corte: {
     position: 'absolute',

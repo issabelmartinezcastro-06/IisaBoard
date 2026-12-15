@@ -26,7 +26,8 @@ export function Tutorial({ blancos, ordenador, onFin }: { blancos: Blancos; orde
         texto: t('Entra en una carpeta y mueve tus post-its: azul pendiente, amarillo en marcha, verde hecho.'),
       },
       { id: 'hoja', texto: t('¿Algo rápido? Escríbelo aquí, como en papel.') },
-      // En el ordenador las Stats generales todavía no tienen botón.
+      // Solo en el ordenador: en el móvil las Stats van dentro del menú, que ya explica el paso siguiente.
+      { id: 'stats', texto: t('Tus tareas completadas y tus commits, de un vistazo.') },
       { id: 'cuenta', texto: ordenador ? t('Aquí está tu cuenta.') : t('Aquí está tu cuenta y lo que llevas hecho.') },
     ];
     setPasos(todos.filter((uno) => blancos.current[uno.id]));

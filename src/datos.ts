@@ -225,4 +225,16 @@ export function leerHora(texto: string): string | null {
   return `${String(hora).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`;
 }
 
+// Enlace que abre Google Calendar con el evento relleno. Sin hora, dura todo el día; con hora, una hora.
+export function enlaceCalendario(texto: string, fecha: string, hora?: string): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  const [h, min] = (hora ?? '00:00').split(':').map(Number);
+  const inicio = new Date(anio, mes - 1, dia, h, min);
+  const fin = hora ? new Date(anio, mes - 1, dia, h + 1, min) : new Date(anio, mes - 1, dia + 1);
+  const dos = (n: number) => String(n).padStart(2, '0');
+  const sello = (d: Date) =>
+    `${d.getFullYear()}${dos(d.getMonth() + 1)}${dos(d.getDate())}` + (hora ? `T${dos(d.getHours())}${dos(d.getMinutes())}00` : '');
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(texto)}&dates=${sello(inicio)}/${sello(fin)}`;
+}
+
 export const fechaCorta = (fecha: string) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;

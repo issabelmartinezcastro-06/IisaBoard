@@ -18,7 +18,7 @@ import { Bienvenida, Portada } from './src/bienvenida';
 import { Apunte, Carpeta, Estado, estados, ordenar, Postit, useTablero } from './src/datos';
 import { FondoDobleToque, Lienzo } from './src/lienzo';
 import { Cajon, Pestana } from './src/menu';
-import { Text } from './src/texto';
+import { LETRA_GRANDE, Text, useEscalaLetra } from './src/texto';
 import { Avatar, Boton, CarpetaDibujo, Dibujo, DibujoStats, HojaNotas, Nota, Pizarra, Titulo } from './src/piezas';
 import { Stats } from './src/stats';
 import { Tutorial, Vista } from './src/tutorial';
@@ -62,6 +62,7 @@ export default function App() {
   const [bandeja, setBandeja] = useState(false);
   const [editando, setEditando] = useState<Carpeta | null>(null);
   const [agarrando, setAgarrando] = useState(false); // nota que se está moviendo en el móvil
+  const grande = useEscalaLetra() > LETRA_GRANDE; // letra del móvil ampliada
 
   const [tutorial, setTutorial] = useState(false); // solo justo después de crear la cuenta
   const blancos = useRef<Record<string, Vista | null>>({}); // lo que señala el tutorial
@@ -213,7 +214,7 @@ export default function App() {
           {conNotas(
             <>
             <FondoDobleToque onCrear={(estado) => setVentana({ estado })} />
-            <View style={estilo.columnas} pointerEvents="box-none">
+            <View style={[estilo.columnas, grande && estilo.columnasJuntas]} pointerEvents="box-none">
           {estados.map((estado) => {
             const todos = tablero.postits.filter((p) => p.carpetaId === carpeta.id && p.estado === estado).sort(ordenar);
             return (
@@ -238,9 +239,14 @@ export default function App() {
                   />
                 ))}
                 {todos.length > 0 && (
-                  <Pressable accessibilityRole="button" onPress={() => setVentana({ estado })} style={estilo.crear}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Crear {tipo}', { tipo: t('post-it') })}
+                    onPress={() => setVentana({ estado })}
+                    style={estilo.crear}
+                  >
                     <Text numberOfLines={1} adjustsFontSizeToFit style={estilo.textoCrear}>
-                      {t('+ Crear post-it')}
+                      {grande ? '+' : t('+ Crear post-it')}
                     </Text>
                   </Pressable>
                 )}
@@ -335,15 +341,9 @@ export default function App() {
                 </View>
                 <View style={estilo.nav}>
                   <Boton texto={t('Inicio')} fondo={color.yellow} marcado={!abierta && !stats && !ajustes} onPress={() => irA('inicio')} />
-                  <Boton
-                    texto={t('Bandeja')}
-                    fondo={color.sky}
-                    onPress={() => {
-                      irA('inicio');
-                      setBandeja(true);
-                    }}
-                  />
-                  <Boton texto={t('Stats')} fondo={color.violet} marcado={stats && !abierta && !ajustes} onPress={() => irA('stats')} />
+                  <View ref={marcar('stats')} collapsable={false}>
+                    <Boton texto={t('Stats')} fondo={color.violet} marcado={stats && !abierta && !ajustes} onPress={() => irA('stats')} />
+                  </View>
                   <Boton texto={t('Ajustes')} fondo={color.pink} marcado={ajustes} onPress={() => irA('ajustes')} style={estilo.abajo} />
                 </View>
               </View>
@@ -509,6 +509,7 @@ const estilo = StyleSheet.create({
   volver: { position: 'absolute', top: 10, left: 14, zIndex: 16 },
   ayuda: { fontFamily: letra.rotulador, fontSize: 18, color: color.royal, textAlign: 'center', paddingHorizontal: 20 },
   columnas: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 16, paddingBottom: 90 },
+  columnasJuntas: { gap: 4, paddingHorizontal: 6 }, // con letra grande, las tres columnas se reparten todo el ancho
   columna: { flex: 1 },
   encima: { zIndex: 10 },
   crear: { marginTop: 8, borderWidth: 2, borderStyle: 'dashed', borderColor: color.ink, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 2, alignItems: 'center' },
