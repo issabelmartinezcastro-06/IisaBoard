@@ -2,7 +2,8 @@
 import { t } from './idioma';
 import { ComponentRef, Ref, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
-import { Avatar, Boton } from './piezas';
+import { Avatar, Boton, Resumen } from './piezas';
+import { Postit } from './datos';
 import { color, letra } from './tema';
 import { Text } from './texto';
 
@@ -38,6 +39,7 @@ export function Cajon({
   conSesion,
   nombre,
   foto,
+  postits,
   enInicio,
   onInicio,
   enStats,
@@ -51,6 +53,7 @@ export function Cajon({
   conSesion: boolean;
   nombre?: string;
   foto?: string;
+  postits: Postit[];
   enInicio: boolean;
   onInicio: () => void;
   enStats: boolean;
@@ -111,6 +114,7 @@ export function Cajon({
         ) : (
           <Boton texto={t('Login')} fondo={color.mint} onPress={ir(onLogin)} />
         )}
+        <Resumen postits={postits} />
       </Animated.View>
     </View>
   );
@@ -143,7 +147,7 @@ const estilo = StyleSheet.create({
     width: ANCHO,
     padding: 16,
     gap: 16,
-    backgroundColor: color.bg,
+    backgroundColor: color.sky,
     borderRightWidth: 2,
     borderColor: color.ink,
   },

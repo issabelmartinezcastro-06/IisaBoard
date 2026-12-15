@@ -3,7 +3,7 @@ import { t } from './idioma';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Postit } from './datos';
-import { Boton, NotaHecha, Titulo } from './piezas';
+import { Boton, Decoracion, NotaHecha, Titulo } from './piezas';
 import { color, letra, nivelesStats } from './tema';
 import { LETRA_GRANDE, Text, useEscalaLetra } from './texto';
 
@@ -24,11 +24,15 @@ export function Stats({
   ordenador,
   commits,
   fallo,
+  repo,
+  onRepo,
 }: {
   postits: Postit[];
   ordenador: boolean;
   commits?: Record<string, number>; // de GitHub; sin ellos se cuentan las tareas completadas
   fallo?: boolean;
+  repo?: string; // en las Stats de una carpeta: su repositorio de GitHub
+  onRepo?: () => void; // si está, sale el botón para elegirlo
 }) {
   const hoy = new Date();
   const grande = useEscalaLetra() > LETRA_GRANDE; // con letra grande, las tareas completadas van de dos en dos
@@ -50,7 +54,13 @@ export function Stats({
 
   return (
     <ScrollView style={estilo.llena} contentContainerStyle={estilo.contenido}>
+      <Decoracion />
       <Titulo>{t('STATS')}</Titulo>
+      {onRepo && (
+        <View style={estilo.repo}>
+          <Boton texto={repo ? `GitHub: ${repo}` : t('Conectar con GitHub')} etiqueta={t('Elegir repositorio de GitHub')} fondo={color.mint} onPress={onRepo} />
+        </View>
+      )}
       {fallo && <Text style={estilo.aviso}>{t('No se han podido leer tus commits.')}</Text>}
       {ordenador ? (
         <Grafica hoy={hoy} porDia={actividad} deGithub={!!commits} />
@@ -156,7 +166,8 @@ function Grafica({ hoy, porDia, deGithub }: { hoy: Date; porDia: Record<string, 
 
 const estilo = StyleSheet.create({
   llena: { flex: 1 },
-  contenido: { paddingBottom: 30 },
+  repo: { alignSelf: 'center', width: '100%', maxWidth: 340, paddingHorizontal: 20, marginTop: 12 },
+  contenido: { paddingBottom: 30, flexGrow: 1 },
   rotulo: { fontFamily: letra.rotulador, fontSize: 18, color: color.royal },
   seccion: { marginTop: 20, marginBottom: 10, paddingHorizontal: 22 },
   mes: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 14, marginBottom: 12 },

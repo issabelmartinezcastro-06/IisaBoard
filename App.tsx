@@ -10,7 +10,8 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ajustes, Apartado } from './src/ajustes';
-import { useGithub } from './src/github';
+import { useCommitsRepo, useGithub } from './src/github';
+import { ElegirRepo } from './src/repos';
 import { Caja, ConApuntes, VentanaApunte } from './src/apuntes';
 import { useAvisos } from './src/avisos';
 import { BANDEJA, BandejaDibujo, VentanaBandeja } from './src/bandeja';
@@ -19,7 +20,7 @@ import { Apunte, Carpeta, Estado, estados, ordenar, Postit, useTablero } from '.
 import { FondoDobleToque, Lienzo } from './src/lienzo';
 import { Cajon, Pestana } from './src/menu';
 import { LETRA_GRANDE, Text, useEscalaLetra } from './src/texto';
-import { Avatar, Boton, CarpetaDibujo, Dibujo, DibujoStats, HojaNotas, Nota, Pizarra, Titulo } from './src/piezas';
+import { Avatar, Boton, CarpetaDibujo, Decoracion, Dibujo, DibujoStats, HojaNotas, Nota, Pizarra, Resumen, Titulo } from './src/piezas';
 import { Stats } from './src/stats';
 import { Tutorial, Vista } from './src/tutorial';
 import { guardarPerfil, usePerfil, useSesion } from './src/sesion';
@@ -39,6 +40,7 @@ export default function App() {
   const { usuario, comprobada, entrar, crearCuenta, salir, eliminarCuenta, cambiarClave } = useSesion();
   const perfil = usePerfil(usuario?.uid);
   const github = useGithub(usuario?.uid);
+  const [eligiendoRepo, setEligiendoRepo] = useState(false); // la ventana de repositorios de la carpeta abierta
   // En el saludo solo cabe el nombre de pila.
   const nombrePila = perfil.nombre?.split(' ')[0];
   const tablero = useTablero(usuario?.uid);
@@ -71,6 +73,7 @@ export default function App() {
   };
 
   const carpeta = tablero.carpetas.find((c) => c.id === abierta);
+  const commitsCarpeta = useCommitsRepo(github, carpeta?.repo || undefined);
   const enBandeja = tablero.postits.filter((p) => p.carpetaId === BANDEJA);
   // Dónde caen los post-its que se crean o se editan ahora.
   const destino = carpeta?.id ?? (bandeja ? BANDEJA : undefined);
@@ -104,7 +107,7 @@ export default function App() {
     const oyente = BackHandler.addEventListener('hardwareBackPress', () => {
       if (tutorial) setTutorial(false);
       else if (cajon) setCajon(false);
-      else if (ajustes && apartado) setApartado(apartado === 'conectadas' ? 'cuenta' : undefined);
+      else if (ajustes && apartado) setApartado(undefined);
       else if (ajustes) setAjustes(false);
       else if (stats) setStats(false);
       else if (abierta) setAbierta(null);
@@ -149,6 +152,7 @@ export default function App() {
       <Titulo>IisaBoard</Titulo>
       {!ordenador && <Text style={estilo.sub}>{total === 1 ? t('1 pendiente') : t('{n} pendientes', { n: total })}</Text>}
       <ScrollView style={estilo.llena} contentContainerStyle={estilo.inicio} scrollEnabled={!agarrando}>
+        <Decoracion />
         {conNotas(
           <>
         <View style={[estilo.carpetas, apuntesAqui.length === 0 && estilo.llenar]}>
@@ -210,6 +214,7 @@ export default function App() {
         />
       ) : (
         <ScrollView style={estilo.llena} contentContainerStyle={estilo.inicio} scrollEnabled={!agarrando}>
+        <Decoracion />
           {tituloCarpeta}
           {conNotas(
             <>
@@ -277,8 +282,11 @@ export default function App() {
         postits={carpeta ? tablero.postits.filter((p) => p.carpetaId === carpeta.id) : tablero.postits}
         ordenador={ordenador}
         // Los commits no son de ninguna carpeta: solo en las Stats generales.
-        commits={carpeta ? undefined : github.porDia}
-        fallo={!carpeta && github.fallo}
+        // En una carpeta, los de su repositorio si lo tiene conectado.
+        commits={carpeta ? (carpeta.repo ? commitsCarpeta.porDia : undefined) : github.porDia}
+        fallo={carpeta ? !!carpeta.repo && commitsCarpeta.fallo : github.fallo}
+        repo={carpeta?.repo || undefined}
+        onRepo={carpeta ? () => setEligiendoRepo(true) : undefined}
       />
       <View style={estilo.volver}>
         <Boton texto="‹" etiqueta={t('Volver')} fondo={color.violet} redondo onPress={() => setStats(false)} />
@@ -303,12 +311,13 @@ export default function App() {
           setTutorial(true);
         }}
         onBorrarPostit={tablero.borrarPostit}
+        onRepoCarpeta={(id, repo) => tablero.cambiarCarpeta(id, { repo })}
         onCambiarClave={cambiarClave}
         onSalir={salir}
         onEliminar={eliminarCuenta}
       />
       <View style={estilo.volver}>
-        <Boton texto="‹" etiqueta={t('Volver')} fondo={color.violet} redondo onPress={() => (apartado ? setApartado(apartado === 'conectadas' ? 'cuenta' : undefined) : setAjustes(false))} />
+        <Boton texto="‹" etiqueta={t('Volver')} fondo={color.violet} redondo onPress={() => (apartado ? setApartado(undefined) : setAjustes(false))} />
       </View>
     </View>
   );
@@ -344,6 +353,7 @@ export default function App() {
                   <View ref={marcar('stats')} collapsable={false}>
                     <Boton texto={t('Stats')} fondo={color.violet} marcado={stats && !abierta && !ajustes} onPress={() => irA('stats')} />
                   </View>
+                  <Resumen postits={tablero.postits} />
                   <Boton texto={t('Ajustes')} fondo={color.pink} marcado={ajustes} onPress={() => irA('ajustes')} style={estilo.abajo} />
                 </View>
               </View>
@@ -364,6 +374,7 @@ export default function App() {
             conSesion={!!usuario}
             nombre={nombrePila}
             foto={perfil.foto}
+            postits={tablero.postits}
             enInicio={!abierta && !stats && !ajustes}
             onInicio={() => irA('inicio')}
             enStats={stats && !abierta && !ajustes}
@@ -378,6 +389,21 @@ export default function App() {
         )}
         {comprobada && !usuario && !acceso && <Portada onCrear={() => abrirAcceso(true)} onEntrar={() => abrirAcceso(false)} />}
         {usuario && !acceso && bienvenida && <Bienvenida nombre={nombrePila} onIniciar={() => setBienvenida(false)} />}
+        {eligiendoRepo && carpeta && (
+          <ElegirRepo
+            github={github}
+            actual={carpeta.repo || undefined}
+            onElegir={(repo) => {
+              tablero.cambiarCarpeta(carpeta.id, { repo });
+              setEligiendoRepo(false);
+            }}
+            onQuitar={() => {
+              tablero.cambiarCarpeta(carpeta.id, { repo: '' });
+              setEligiendoRepo(false);
+            }}
+            onCerrar={() => setEligiendoRepo(false)}
+          />
+        )}
         {menu && (
           <Ventana titulo={t('Crear')} onCerrar={() => setMenu(false)}>
             <View style={estilo.dibujos}>
@@ -517,7 +543,7 @@ const estilo = StyleSheet.create({
   dibujos: { flexDirection: 'row', gap: 14 },
   mas: { position: 'absolute', right: 18, bottom: 18 },
   stats: { position: 'absolute', top: 10, right: 14, zIndex: 16 },
-  barra: { width: 140, borderRightWidth: 2, borderRightColor: color.royal },
+  barra: { width: 140, backgroundColor: color.sky, borderRightWidth: 2, borderRightColor: color.royal },
   nav: { flex: 1, paddingVertical: 16, paddingHorizontal: 8, gap: 18 },
   abajo: { marginTop: 'auto' },
   saludo: { flexDirection: 'row', alignItems: 'center', gap: 8 },

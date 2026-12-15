@@ -6,7 +6,7 @@ import { nube } from './firebase';
 export type Estado = 'pendiente' | 'proceso' | 'hecho';
 export const estados: Estado[] = ['pendiente', 'proceso', 'hecho'];
 
-export type Carpeta = { id: string; nombre: string; color?: number };
+export type Carpeta = { id: string; nombre: string; color?: number; repo?: string }; // repo: «usuario/nombre» en GitHub; vacío, ninguno
 export type Postit = {
   id: string;
   carpetaId: string;

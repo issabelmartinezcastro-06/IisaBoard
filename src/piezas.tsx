@@ -1,7 +1,7 @@
 import { t } from './idioma';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentRef, ReactNode, Ref, useEffect, useRef, useState } from 'react';
-import { Animated, Image, PanResponder, Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import { color, colorEstado, coloresCarpeta, letra } from './tema';
 import { Estado, fechaCorta, Postit } from './datos';
 import { LETRA_GRANDE, Text, useEscalaLetra } from './texto';
@@ -55,13 +55,17 @@ export function Boton({
       accessibilityLabel={etiqueta ?? texto}
       accessibilityState={{ selected: marcado }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={({ pressed, ...estado }) => {
+        const hovered = (estado as { hovered?: boolean }).hovered; // solo en la web
+        return [
         estilo.boton,
         redondo && estilo.redondo,
         { backgroundColor: fondo },
+        hovered && !pressed && !marcado && estilo.alzado,
         (pressed || marcado) && estilo.hundido,
         style,
-      ]}
+      ];
+      }}
     >
       {dibujo ?? (
         <Text numberOfLines={1} adjustsFontSizeToFit style={[estilo.textoBoton, redondo && estilo.textoRedondo]}>
@@ -98,12 +102,159 @@ export function Avatar({ foto, tamano }: { foto?: string; tamano: number }) {
   );
 }
 
+// Estrella que flota despacio, como las del portfolio.
+export function Estrella({ tono, tamano = 22, retraso = 0, style, quieta }: { tono: string; tamano?: number; retraso?: number; style?: object; quieta?: boolean }) {
+  const valor = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (quieta) return;
+    const vuelta = Animated.loop(
+      Animated.sequence([
+        Animated.timing(valor, { toValue: 1, duration: 2500, delay: retraso, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(valor, { toValue: 0, duration: 2500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    );
+    vuelta.start();
+    return () => vuelta.stop();
+  }, [valor, retraso, quieta]);
+  return (
+    <Animated.Text
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={[
+        {
+          position: 'absolute',
+          fontSize: tamano,
+          color: tono,
+          textShadowColor: color.ink,
+          textShadowOffset: { width: 1, height: 1 },
+          textShadowRadius: 1,
+          transform: [
+            { translateY: valor.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) },
+            { rotate: valor.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '14deg'] }) },
+          ],
+        },
+        style,
+      ]}
+    >
+      ★
+    </Animated.Text>
+  );
+}
+
+const ESTRELLAS = [
+  { x: '5%', y: '12%', t: 28, c: color.yellow, r: 0 },
+  { x: '91%', y: '9%', t: 22, c: color.pink, r: 600 },
+  { x: '47%', y: '3%', t: 16, c: color.violet, r: 1200 },
+  { x: '94%', y: '45%', t: 26, c: color.mint, r: 300 },
+  { x: '3%', y: '57%', t: 20, c: color.sky, r: 900 },
+  { x: '89%', y: '82%', t: 18, c: color.yellow, r: 1500 },
+  { x: '38%', y: '90%', t: 24, c: color.pink, r: 200 },
+  { x: '66%', y: '70%', t: 14, c: color.violet, r: 1800 },
+] as const;
+const TONOS = [color.pink, color.yellow, color.violet, color.mint, color.sky, color.orange];
+// 16 piezas repartidas a lo ancho, cada una con su velocidad y su momento de salida.
+const CONFETI = Array.from({ length: 16 }, (_, n) => ({
+  x: `${4 + n * 6}%`,
+  c: TONOS[n % TONOS.length],
+  d: 6000 + ((n * 7) % 5) * 1100,
+  r: (n % 6) * 600,
+}));
+
+function Confeti({ x, tono, duracion, retraso, alto }: { x: string; tono: string; duracion: number; retraso: number; alto: number }) {
+  const caida = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const vuelta = Animated.loop(Animated.timing(caida, { toValue: 1, duration: duracion, delay: retraso, easing: Easing.linear, useNativeDriver: true }));
+    vuelta.start();
+    return () => vuelta.stop();
+  }, [caida, duracion, retraso]);
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left: x as `${number}%`,
+        top: 0,
+        width: 13,
+        height: 13,
+        borderRadius: 3,
+        backgroundColor: tono,
+        borderColor: color.ink,
+        borderWidth: 1.5,
+        opacity: 0.95,
+        transform: [
+          { translateY: caida.interpolate({ inputRange: [0, 1], outputRange: [-20, alto + 20] }) },
+          { rotate: caida.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '540deg'] }) },
+        ],
+      }}
+    />
+  );
+}
+
+// Estrellas que flotan y confeti que cae despacio por toda la pizarra. No se puede tocar.
+export function Decoracion() {
+  const [alto, setAlto] = useState(0);
+  const [quieto, setQuieto] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setQuieto).catch(() => {});
+  }, []);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setAlto(e.nativeEvent.layout.height)}>
+      {!quieto && alto > 0 && CONFETI.map((c) => <Confeti key={c.x} x={c.x} tono={c.c} duracion={c.d} retraso={c.r} alto={alto} />)}
+      {ESTRELLAS.map((e) => (
+        <Estrella key={e.x + e.y} tono={e.c} tamano={e.t} retraso={e.r} style={{ left: e.x, top: e.y }} quieta={quieto} />
+      ))}
+    </View>
+  );
+}
+
+// Resumen para el menú: cuántos post-its hay en cada estado y cuánto llevas hecho.
+export function Resumen({ postits }: { postits: Postit[] }) {
+  const cuenta = (estado: Estado) => postits.filter((p) => p.estado === estado).length;
+  const pendientes = cuenta('pendiente');
+  const proceso = cuenta('proceso');
+  const hechas = cuenta('hecho');
+  const total = postits.length;
+  const porcentaje = total ? Math.round((hechas / total) * 100) : 0;
+  const filas = [
+    { fondo: color.papel, giro: '-2deg', texto: pendientes === 1 ? t('1 pendiente') : t('{n} pendientes', { n: pendientes }) },
+    { fondo: color.yellow, giro: '1.5deg', texto: proceso === 1 ? t('1 en proceso') : t('{n} en proceso', { n: proceso }) },
+    { fondo: colorEstado.hecho, giro: '-1deg', texto: hechas === 1 ? t('1 hecha') : t('{n} hechas', { n: hechas }) },
+  ];
+  return (
+    <View style={estilo.resumen}>
+      <Text style={estilo.tituloResumen}>{t('Tu resumen')}</Text>
+      {total === 0 ? (
+        <Text style={estilo.textoResumen}>{t('Aún no hay post-its.')}</Text>
+      ) : (
+        <>
+          {filas.map((f) => (
+            <View key={f.texto} style={[estilo.filaResumen, { backgroundColor: f.fondo, transform: [{ rotate: f.giro }] }]}>
+              <Text numberOfLines={1} style={estilo.textoResumen}>
+                {f.texto}
+              </Text>
+            </View>
+          ))}
+          <View style={estilo.barraResumen} accessibilityLabel={t('{n}% completado', { n: porcentaje })}>
+            <View style={[estilo.rellenoResumen, { width: `${porcentaje}%` }]} />
+          </View>
+          <Text style={estilo.textoResumen}>{t('{n}% completado', { n: porcentaje })}</Text>
+        </>
+      )}
+    </View>
+  );
+}
+
 export function Titulo({ children }: { children: string }) {
   // Una palabra muy larga no puede partirse y se metería debajo del botón de volver.
   const larga = children.split(' ').some((palabra) => palabra.length > 11);
   return (
     <View style={estilo.titulo}>
-      <Text style={[estilo.textoTitulo, larga && estilo.tituloLargo]}>{children}</Text>
+      <View>
+        <Text style={[estilo.textoTitulo, larga && estilo.tituloLargo]}>{children}</Text>
+        <Estrella tono={color.yellow} tamano={20} style={{ top: -4, right: 30 }} />
+        <Estrella tono={color.violet} tamano={14} retraso={900} style={{ top: 22, right: 18 }} />
+        <Estrella tono={color.mint} tamano={16} retraso={1700} style={{ top: 0, left: 34 }} />
+      </View>
       <View style={estilo.subrayado} />
     </View>
   );
@@ -175,7 +326,15 @@ export function CarpetaDibujo({
   );
 }
 
-// Post-it de papel con la esquina doblada y colgado con una pinza.
+// Colores de la cinta que sujeta cada post-it (cambian de uno a otro).
+const cintas = [
+  { backgroundColor: 'rgba(255,179,204,0.9)', transform: [{ rotate: '-4deg' }] },
+  { backgroundColor: 'rgba(255,240,166,0.95)', transform: [{ rotate: '3deg' }] },
+  { backgroundColor: 'rgba(198,179,252,0.9)', transform: [{ rotate: '-2deg' }] },
+  { backgroundColor: 'rgba(115,236,188,0.85)', transform: [{ rotate: '4deg' }] },
+];
+
+// Post-it de papel con la esquina doblada y sujeto con cinta.
 // Se toca para abrirlo y se arrastra para moverlo.
 export function Nota({
   postit,
@@ -200,6 +359,13 @@ export function Nota({
   const grande = useEscalaLetra() > LETRA_GRANDE; // con letra grande, menos margen y más líneas para que quepan las palabras
   const texto = postit.fecha ? `${postit.texto} (${fechaCorta(postit.fecha)})` : postit.texto;
   const desplazado = useRef(new Animated.ValueXY()).current;
+  const semilla = postit.id.charCodeAt(postit.id.length - 1) || 0;
+  const entrada = useRef(new Animated.Value(0)).current;
+  const crecer = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.spring(entrada, { toValue: 1, delay: (semilla % 6) * 60, friction: 5, tension: 90, useNativeDriver: true }).start();
+  }, [entrada, semilla]);
+  const hover = (dentro: boolean) => Animated.spring(crecer, { toValue: dentro ? 1.06 : 1, friction: 6, useNativeDriver: true }).start();
   const ancho = useRef(0);
   const arrastrado = useRef(false);
   const ultimoToque = useRef(0);
@@ -248,7 +414,18 @@ export function Nota({
     <Animated.View
       {...(fija ? {} : gesto.panHandlers)}
       onLayout={(e) => (ancho.current = e.nativeEvent.layout.width)}
-      style={[estilo.notaHueco, { transform: desplazado.getTranslateTransform() }]}
+      style={[
+        estilo.notaHueco,
+        {
+          opacity: entrada,
+          transform: [
+            ...desplazado.getTranslateTransform(),
+            { rotate: `${[-2, 1.5, -1, 2][semilla % 4]}deg` },
+            { scale: crecer },
+            { scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
+          ],
+        },
+      ]}
     >
       <Pressable
         accessibilityRole="button"
@@ -257,6 +434,8 @@ export function Nota({
         // En la web, al soltar tras arrastrar llega también un clic: se ignora.
         onPress={() => !arrastrado.current && tocar()}
         onLongPress={onOpciones}
+        onHoverIn={() => hover(true)}
+        onHoverOut={() => hover(false)}
       >
         <View
           style={[estilo.nota, grande && estilo.notaApretada, { backgroundColor: colorEstado[previsto ?? postit.estado] }, !!alto && { height: alto }]}
@@ -267,7 +446,7 @@ export function Nota({
           <View style={estilo.corte} />
           <View style={estilo.pliegue} />
         </View>
-        <View style={estilo.pinza} />
+        <View style={[estilo.cinta, cintas[semilla % cintas.length]]} />
       </Pressable>
     </Animated.View>
   );
@@ -398,6 +577,13 @@ const estilo = StyleSheet.create({
   barras: { flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
   barraStats: { width: 5, borderRadius: 1, backgroundColor: color.ink },
   redondo: { width: 46, height: 46, paddingVertical: 0, paddingHorizontal: 0 },
+  resumen: { gap: 7 },
+  tituloResumen: { fontFamily: letra.rotulador, fontSize: 16, color: color.royal },
+  filaResumen: { borderWidth: 1.5, borderColor: color.ink, borderRadius: 3, paddingVertical: 5, paddingHorizontal: 7 },
+  textoResumen: { fontFamily: letra.texto, fontSize: 12, color: color.ink },
+  barraResumen: { height: 12, borderWidth: 2, borderColor: color.ink, borderRadius: 99, backgroundColor: color.bg, overflow: 'hidden' },
+  rellenoResumen: { height: '100%', backgroundColor: color.pink },
+  alzado: { transform: [{ translateX: -1 }, { translateY: -1 }], boxShadow: `5px 5px 0px ${color.sombra}` },
   hundido: { transform: [{ translateX: 3 }, { translateY: 3 }], boxShadow: 'none' },
   textoBoton: { fontFamily: letra.fuerte, fontSize: 13, color: color.ink },
   textoRedondo: { fontSize: 24, lineHeight: 28 },
@@ -506,6 +692,7 @@ const estilo = StyleSheet.create({
     borderTopColor: 'rgba(0,0,0,0.18)',
     borderRightColor: 'transparent',
   },
+  cinta: { position: 'absolute', top: -2, alignSelf: 'center', width: 46, height: 15, borderRadius: 2 },
   pinza: {
     position: 'absolute',
     top: -8,
