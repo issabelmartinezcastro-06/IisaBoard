@@ -30,6 +30,9 @@ export const coloresCarpeta = [
   { delante: color.mint, detras: '#63cca2' },
 ];
 
+// Calendario de Stats: de ningún post-it completado ese día a muchos.
+export const nivelesStats = ['#e6eaef', '#b2f5da', color.mint, '#52a086'];
+
 export const colorEstado = {
   pendiente: color.sky,
   proceso: color.yellow,
@@ -40,7 +43,7 @@ export const nombreEstado = {
   pendiente: 'Pendiente',
   proceso: 'En proceso',
   hecho: 'Hecho',
-};
+} as const;
 
 // A partir de este ancho se dibuja la versión de ordenador.
 export const ANCHO_ORDENADOR = 800;

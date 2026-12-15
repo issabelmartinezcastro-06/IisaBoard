@@ -1,3 +1,4 @@
+import { t } from './idioma';
 import { useRef, useState } from 'react';
 import { Image, PanResponder, StyleSheet, View } from 'react-native';
 import { Foto, Recorte } from './foto';
@@ -55,7 +56,7 @@ export function AjusteFoto({ foto, onListo }: { foto: Foto; onListo: (recorte: R
 
   return (
     <>
-      <View {...gesto.panHandlers} accessibilityLabel="Arrastra para mover la foto" style={estilo.zona}>
+      <View {...gesto.panHandlers} accessibilityLabel={t('Arrastra para mover la foto')} style={estilo.zona}>
         <View style={estilo.capa}>
           <Image
             source={{ uri: foto.uri }}
@@ -70,10 +71,10 @@ export function AjusteFoto({ foto, onListo }: { foto: Foto; onListo: (recorte: R
         </View>
       </View>
       <View style={estilo.botones}>
-        <Boton texto="−" etiqueta="Alejar" fondo={color.yellow} redondo onPress={() => acercar(-0.25)} />
-        <Boton texto="+" etiqueta="Acercar" fondo={color.yellow} redondo onPress={() => acercar(0.25)} />
+        <Boton texto="−" etiqueta={t('Alejar')} fondo={color.yellow} redondo onPress={() => acercar(-0.25)} />
+        <Boton texto="+" etiqueta={t('Acercar')} fondo={color.yellow} redondo onPress={() => acercar(0.25)} />
       </View>
-      <Boton texto="Listo" fondo={color.pink} onPress={listo} />
+      <Boton texto={t('Listo')} fondo={color.pink} onPress={listo} />
     </>
   );
 }

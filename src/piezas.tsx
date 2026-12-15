@@ -1,8 +1,10 @@
+import { t } from './idioma';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ReactNode, useRef, useState } from 'react';
-import { Animated, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { ComponentRef, ReactNode, Ref, useEffect, useRef, useState } from 'react';
+import { Animated, Image, PanResponder, Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import { color, colorEstado, coloresCarpeta, letra } from './tema';
 import { Estado, fechaCorta, Postit } from './datos';
+import { Text } from './texto';
 
 // Pizarra blanca con brillos y marco de aluminio.
 export function Pizarra({ children }: { children: ReactNode }) {
@@ -36,7 +38,9 @@ export function Boton({
   marcado,
   etiqueta,
   style,
+  dibujo,
 }: {
+  dibujo?: ReactNode; // va en lugar del texto
   texto: string;
   fondo: string;
   onPress?: () => void;
@@ -59,7 +63,11 @@ export function Boton({
         style,
       ]}
     >
-      <Text style={[estilo.textoBoton, redondo && estilo.textoRedondo]}>{texto}</Text>
+      {dibujo ?? (
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[estilo.textoBoton, redondo && estilo.textoRedondo]}>
+          {texto}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -91,9 +99,11 @@ export function Avatar({ foto, tamano }: { foto?: string; tamano: number }) {
 }
 
 export function Titulo({ children }: { children: string }) {
+  // Una palabra muy larga no puede partirse y se metería debajo del botón de volver.
+  const larga = children.split(' ').some((palabra) => palabra.length > 11);
   return (
     <View style={estilo.titulo}>
-      <Text style={estilo.textoTitulo}>{children}</Text>
+      <Text style={[estilo.textoTitulo, larga && estilo.tituloLargo]}>{children}</Text>
       <View style={estilo.subrayado} />
     </View>
   );
@@ -103,19 +113,47 @@ export function CarpetaDibujo({
   nombre,
   indice,
   pendientes,
+  completadas,
   onPress,
+  onEditar,
+  dobleClic,
 }: {
   nombre: string;
   indice: number;
   pendientes?: number;
+  completadas?: number; // se cuentan cuando ya no queda nada pendiente
   onPress: () => void;
+  onEditar: () => void; // al dejarla pulsada o, con ratón, con doble clic
+  dobleClic?: boolean;
 }) {
   const tono = coloresCarpeta[indice % coloresCarpeta.length];
+  const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(espera.current), []);
+  // Con ratón hay que esperar un momento antes de abrir, por si llega el segundo clic.
+  const pulsar = () => {
+    if (!dobleClic) return onPress();
+    if (espera.current) {
+      clearTimeout(espera.current);
+      espera.current = undefined;
+      return onEditar();
+    }
+    espera.current = setTimeout(() => {
+      espera.current = undefined;
+      onPress();
+    }, 300);
+  };
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={pendientes === undefined ? nombre : `${nombre}, ${pendientes} pendientes`}
-      onPress={onPress}
+      accessibilityLabel={
+        !pendientes && completadas
+          ? t('{nombre}, {n} completadas', { nombre, n: completadas })
+          : pendientes === undefined
+            ? nombre
+            : t('{nombre}, {n} pendientes', { nombre, n: pendientes })
+      }
+      onPress={pulsar}
+      onLongPress={onEditar}
       style={({ pressed }) => [estilo.carpeta, pressed && estilo.hundido]}
     >
       <View style={[estilo.pestana, { backgroundColor: tono.detras }]} />
@@ -123,14 +161,14 @@ export function CarpetaDibujo({
       <View style={[estilo.hoja, { left: 14, right: 30, backgroundColor: color.sky, transform: [{ rotate: '-4deg' }] }]} />
       <View style={[estilo.hoja, { left: 34, right: 14, backgroundColor: '#fff0a6', transform: [{ rotate: '3deg' }] }]} />
       <View style={[estilo.frente, { backgroundColor: tono.delante }]}>
-        <Text numberOfLines={1} style={estilo.nombreCarpeta}>
+        <Text selectable={false} numberOfLines={1} style={estilo.nombreCarpeta}>
           {nombre}
         </Text>
       </View>
       <View style={estilo.pinzaCarpeta} />
-      {pendientes !== undefined && (
+      {!!(pendientes || completadas) && (
         <View style={estilo.contador}>
-          <Text style={estilo.textoContador}>{pendientes}</Text>
+          <Text style={estilo.textoContador}>{pendientes || completadas}</Text>
         </View>
       )}
     </Pressable>
@@ -146,8 +184,12 @@ export function Nota({
   onArrastre,
   destino,
   onMover,
+  fija,
+  onOpciones,
 }: {
+  onOpciones?: () => void; // si está, se abre con doble toque o dejándolo pulsado, no con un toque
   postit: Postit;
+  fija?: boolean; // en la bandeja no se arrastra
   alto?: number; // fijo en la pizarra del ordenador, para alinear las filas
   onPress: () => void;
   onArrastre: (arrastrando: boolean) => void;
@@ -159,6 +201,14 @@ export function Nota({
   const desplazado = useRef(new Animated.ValueXY()).current;
   const ancho = useRef(0);
   const arrastrado = useRef(false);
+  const ultimoToque = useRef(0);
+  const tocar = () => {
+    if (!onOpciones) return onPress();
+    const ahora = Date.now();
+    const doble = ahora - ultimoToque.current < 400;
+    ultimoToque.current = doble ? 0 : ahora;
+    if (doble) onOpciones();
+  };
   // El gesto se crea una sola vez; aquí encuentra siempre los datos actuales.
   const actual = useRef({ postit, onArrastre, destino, onMover });
   actual.current = { postit, onArrastre, destino, onMover };
@@ -195,7 +245,7 @@ export function Nota({
 
   return (
     <Animated.View
-      {...gesto.panHandlers}
+      {...(fija ? {} : gesto.panHandlers)}
       onLayout={(e) => (ancho.current = e.nativeEvent.layout.width)}
       style={[estilo.notaHueco, { transform: desplazado.getTranslateTransform() }]}
     >
@@ -204,7 +254,8 @@ export function Nota({
         accessibilityLabel={texto}
         onPressIn={() => (arrastrado.current = false)}
         // En la web, al soltar tras arrastrar llega también un clic: se ignora.
-        onPress={() => !arrastrado.current && onPress()}
+        onPress={() => !arrastrado.current && tocar()}
+        onLongPress={onOpciones}
       >
         <View style={[estilo.nota, { backgroundColor: colorEstado[previsto ?? postit.estado] }, !!alto && { height: alto }]}>
           <Text selectable={false} numberOfLines={5} style={estilo.textoNota}>
@@ -219,17 +270,88 @@ export function Nota({
   );
 }
 
-export function HojaNotas({ style }: { style?: ViewStyle }) {
+// Gráfica de barras pequeña para el botón de Stats.
+export function DibujoStats() {
   return (
-    <View style={[estilo.libreta, style]}>
+    <View style={estilo.barras}>
+      {[9, 18, 13].map((alto) => (
+        <View key={alto} style={[estilo.barraStats, { height: alto }]} />
+      ))}
+    </View>
+  );
+}
+
+// Post-it ya hecho, quieto y sin pinza, como se enseña en Stats.
+export function NotaHecha({ texto }: { texto: string }) {
+  return (
+    <View style={[estilo.nota, { backgroundColor: colorEstado.hecho }]}>
+      <Text numberOfLines={5} style={estilo.textoNota}>
+        {texto}
+      </Text>
+      <View style={estilo.corte} />
+      <View style={estilo.pliegue} />
+    </View>
+  );
+}
+
+// Los dibujos del menú +: cada cosa que se puede crear, con su nombre debajo.
+export function Dibujo({ tipo, onPress }: { tipo: 'nota' | 'post-it' | 'carpeta'; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('Crear {tipo}', { tipo: t(tipo) })}
+      onPress={onPress}
+      style={({ pressed }) => [estilo.opcionDibujo, pressed && estilo.hundido]}
+    >
+      <View style={estilo.lienzoDibujo}>
+        {tipo === 'nota' && <HojaNotas style={estilo.miniLibreta} anillas={3} renglones={2} />}
+        {tipo === 'post-it' && (
+          <View style={estilo.miniPostit}>
+            <View style={estilo.corte} />
+            <View style={estilo.pliegue} />
+            <View style={estilo.pinza} />
+          </View>
+        )}
+        {tipo === 'carpeta' && (
+          <View style={estilo.miniCarpeta}>
+            <View style={[estilo.miniPestana, { backgroundColor: coloresCarpeta[0].detras }]} />
+            <View style={[estilo.miniTapa, { backgroundColor: coloresCarpeta[0].delante }]} />
+          </View>
+        )}
+      </View>
+      <Text style={estilo.textoBoton}>{t(tipo)}</Text>
+    </Pressable>
+  );
+}
+
+export function HojaNotas({
+  style,
+  anillas = 8,
+  renglones = 4,
+  marca,
+  mensaje,
+}: {
+  mensaje?: string; // lo que lleva escrito la hoja en blanco
+  style?: ViewStyle;
+  anillas?: number;
+  renglones?: number;
+  marca?: Ref<ComponentRef<typeof View>>; // para que el tutorial pueda señalarla
+}) {
+  return (
+    <View ref={marca} style={[estilo.libreta, style]}>
       <View style={estilo.anillas}>
-        {Array.from({ length: 8 }, (_, i) => (
+        {Array.from({ length: anillas }, (_, i) => (
           <View key={i} style={estilo.anilla} />
         ))}
       </View>
-      {Array.from({ length: 4 }, (_, i) => (
+      {Array.from({ length: renglones }, (_, i) => (
         <View key={i} style={estilo.renglon} />
       ))}
+      {!!mensaje && (
+        <Text numberOfLines={1} style={estilo.mensaje}>
+          {mensaje}
+        </Text>
+      )}
     </View>
   );
 }
@@ -257,12 +379,15 @@ const estilo = StyleSheet.create({
     justifyContent: 'center',
     boxShadow: `4px 4px 0px ${color.sombra}`,
   },
+  barras: { flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
+  barraStats: { width: 5, borderRadius: 1, backgroundColor: color.ink },
   redondo: { width: 46, height: 46, paddingVertical: 0, paddingHorizontal: 0 },
   hundido: { transform: [{ translateX: 3 }, { translateY: 3 }], boxShadow: 'none' },
   textoBoton: { fontFamily: letra.fuerte, fontSize: 13, color: color.ink },
   textoRedondo: { fontSize: 24, lineHeight: 28 },
   titulo: { alignItems: 'center', marginTop: 8 },
   textoTitulo: { fontFamily: letra.rotulador, fontSize: 30, color: color.royal, textAlign: 'center', paddingHorizontal: 56 },
+  tituloLargo: { fontSize: 22 },
   subrayado: { width: 140, height: 3, borderRadius: 2, backgroundColor: color.royal, transform: [{ rotate: '-1deg' }] },
   carpeta: { width: '100%', maxWidth: 180, aspectRatio: 1.5, marginTop: 14 },
   pestana: {
@@ -324,8 +449,25 @@ const estilo = StyleSheet.create({
     justifyContent: 'center',
   },
   textoContador: { fontFamily: letra.fuerte, fontSize: 13, color: color.ink },
+  opcionDibujo: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 14,
+    backgroundColor: '#fff',
+    borderWidth: 2,
+    borderColor: color.ink,
+    borderRadius: 14,
+    boxShadow: `4px 4px 0px ${color.sombra}`,
+  },
+  lienzoDibujo: { width: 72, height: 66, alignItems: 'center', justifyContent: 'flex-end' },
+  miniLibreta: { width: 66 },
+  miniPostit: { width: 58, height: 56, backgroundColor: color.sky, boxShadow: '0px 3px 6px rgba(20,20,40,0.22)' },
+  miniCarpeta: { width: 70, height: 50 },
+  miniPestana: { width: 32, height: 12, borderWidth: 2, borderBottomWidth: 0, borderColor: color.ink, borderTopLeftRadius: 7, borderTopRightRadius: 7 },
+  miniTapa: { flex: 1, borderWidth: 2, borderColor: color.ink, borderRadius: 8, borderTopLeftRadius: 0 },
   notaHueco: { paddingTop: 8, marginBottom: 8 },
-  nota: { minHeight: 72, padding: 8, paddingTop: 14, paddingBottom: 14, boxShadow: '0px 3px 6px rgba(20,20,40,0.22)' },
+  nota: { minHeight: 72, padding: 8, paddingTop: 17, paddingBottom: 11, boxShadow: '0px 3px 6px rgba(20,20,40,0.22)' },
   textoNota: { fontFamily: letra.texto, fontSize: 13, lineHeight: 16, color: color.ink },
   corte: {
     position: 'absolute',
@@ -349,7 +491,7 @@ const estilo = StyleSheet.create({
   },
   pinza: {
     position: 'absolute',
-    top: 0,
+    top: -8,
     alignSelf: 'center',
     width: 9,
     height: 20,
@@ -362,4 +504,16 @@ const estilo = StyleSheet.create({
   anillas: { position: 'absolute', top: -7, left: 14, right: 14, flexDirection: 'row', justifyContent: 'space-between' },
   anilla: { width: 11, height: 15, borderRadius: 6, borderWidth: 2, borderColor: '#6f7682', backgroundColor: '#fff' },
   renglon: { height: 24, borderBottomWidth: 1, borderBottomColor: '#bcd6ea' },
+  // Con la letra de las notas y clarito, para que se vea que ahí se escribe.
+  mensaje: {
+    position: 'absolute',
+    top: 18,
+    left: 14,
+    right: 14,
+    fontFamily: 'Caveat_600SemiBold',
+    fontSize: 20,
+    lineHeight: 24,
+    color: color.ink,
+    opacity: 0.5,
+  },
 });

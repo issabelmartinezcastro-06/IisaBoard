@@ -1,3 +1,4 @@
+import { t, useIdioma } from './src/idioma';
 import { BricolageGrotesque_500Medium, BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque';
 import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
 import { GochiHand_400Regular } from '@expo-google-fonts/gochi-hand';
@@ -5,19 +6,25 @@ import { Kalam_400Regular } from '@expo-google-fonts/kalam';
 import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { ReactNode, useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { ConApuntes, VentanaApunte } from './src/apuntes';
-import { Apunte, Estado, estados, ordenar, Postit, useTablero } from './src/datos';
-import { Lienzo } from './src/lienzo';
-import { Avatar, Boton, CarpetaDibujo, HojaNotas, Nota, Pizarra, Titulo } from './src/piezas';
+import { Ajustes, Apartado } from './src/ajustes';
+import { useGithub } from './src/github';
+import { Caja, ConApuntes, VentanaApunte } from './src/apuntes';
+import { useAvisos } from './src/avisos';
+import { BANDEJA, BandejaDibujo, VentanaBandeja } from './src/bandeja';
+import { Bienvenida, Portada } from './src/bienvenida';
+import { Apunte, Carpeta, Estado, estados, ordenar, Postit, useTablero } from './src/datos';
+import { FondoDobleToque, Lienzo } from './src/lienzo';
+import { Cajon, Pestana } from './src/menu';
+import { Text } from './src/texto';
+import { Avatar, Boton, CarpetaDibujo, Dibujo, DibujoStats, HojaNotas, Nota, Pizarra, Titulo } from './src/piezas';
+import { Stats } from './src/stats';
+import { Tutorial, Vista } from './src/tutorial';
 import { guardarPerfil, usePerfil, useSesion } from './src/sesion';
 import { ANCHO_ORDENADOR, color, coloresCarpeta, letra, nombreEstado } from './src/tema';
 import { Ventana, VentanaAcceso, VentanaCarpeta, VentanaPostit } from './src/ventanas';
-
-// Cuántos post-its se ven por columna en el móvil antes de ir al sobre.
-const VISIBLES = 3;
 
 export default function App() {
   const [letrasListas, errorLetras] = useFonts({
@@ -28,36 +35,88 @@ export default function App() {
     Kalam_400Regular,
     GochiHand_400Regular,
   });
-  const { usuario, entrar, crearCuenta, salir } = useSesion();
+  const idioma = useIdioma();
+  const { usuario, comprobada, entrar, crearCuenta, salir, eliminarCuenta, cambiarClave } = useSesion();
   const perfil = usePerfil(usuario?.uid);
+  const github = useGithub(usuario?.uid);
   // En el saludo solo cabe el nombre de pila.
   const nombrePila = perfil.nombre?.split(' ')[0];
   const tablero = useTablero(usuario?.uid);
+  const avisos = useAvisos(tablero.postits, comprobada && tablero.cargado && !tablero.dudoso);
   const ordenador = useWindowDimensions().width >= ANCHO_ORDENADOR;
   const [abierta, setAbierta] = useState<string | null>(null);
+  const [stats, setStats] = useState(false); // de la carpeta abierta o, en el inicio, de todo
+  const [ajustes, setAjustes] = useState(false);
+  const [apartado, setApartado] = useState<Apartado>(); // la pantalla abierta dentro de Ajustes
   const [nuevaCarpeta, setNuevaCarpeta] = useState(false);
   const [ventana, setVentana] = useState<{ postit?: Postit; estado?: Estado } | null>(null);
   const [acceso, setAcceso] = useState(false);
+  const [crear, setCrear] = useState(false); // la ventana de acceso se abre en "Crear cuenta"
   const [menu, setMenu] = useState(false); // qué crear desde el botón +
   const [apunte, setApunte] = useState<{ nota?: Apunte } | null>(null);
   const [arrastrando, setArrastrando] = useState<string | null>(null); // post-it que se está arrastrando en el móvil
-  const [sobres, setSobres] = useState<string[]>([]); // columnas con el sobre abierto
+  const [cajon, setCajon] = useState(false); // menú lateral del móvil
+  const [bienvenida, setBienvenida] = useState(true); // sale una vez al abrir la app o al entrar
+  const [columnas, setColumnas] = useState<Record<string, Caja>>({}); // lo que ocupan los post-its
+  const buscarHueco = useRef<((papel: Apunte['papel']) => { x: number; y: number }) | null>(null);
+  const [bandeja, setBandeja] = useState(false);
+  const [editando, setEditando] = useState<Carpeta | null>(null);
+  const [agarrando, setAgarrando] = useState(false); // nota que se está moviendo en el móvil
+
+  const [tutorial, setTutorial] = useState(false); // solo justo después de crear la cuenta
+  const blancos = useRef<Record<string, Vista | null>>({}); // lo que señala el tutorial
+  const marcar = (id: string) => (vista: Vista | null) => {
+    blancos.current[id] = vista;
+  };
 
   const carpeta = tablero.carpetas.find((c) => c.id === abierta);
+  const enBandeja = tablero.postits.filter((p) => p.carpetaId === BANDEJA);
+  // Dónde caen los post-its que se crean o se editan ahora.
+  const destino = carpeta?.id ?? (bandeja ? BANDEJA : undefined);
+
+  // Al salir de la cuenta se vuelve al inicio y, al entrar otra vez, se saluda de nuevo.
+  useEffect(() => {
+    if (usuario) return;
+    setBienvenida(true);
+    setTutorial(false);
+    setAbierta(null);
+    setStats(false);
+    setAjustes(false);
+    setApartado(undefined);
+  }, [usuario]);
+
+  const abrirAcceso = (nueva: boolean) => {
+    setCrear(nueva);
+    setAcceso(true);
+  };
+
+  // Desde los menús se va a las pantallas generales, nunca a las de una carpeta.
+  const irA = (pantalla: 'inicio' | 'stats' | 'ajustes') => {
+    setAbierta(null);
+    setStats(pantalla === 'stats');
+    setAjustes(pantalla === 'ajustes');
+    setApartado(undefined);
+  };
 
   // El botón "atrás" de Android vuelve al inicio en lugar de salir de la app.
   useEffect(() => {
     const oyente = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!abierta) return false;
-      setAbierta(null);
+      if (tutorial) setTutorial(false);
+      else if (cajon) setCajon(false);
+      else if (ajustes && apartado) setApartado(apartado === 'conectadas' ? 'cuenta' : undefined);
+      else if (ajustes) setAjustes(false);
+      else if (stats) setStats(false);
+      else if (abierta) setAbierta(null);
+      else return false;
       return true;
     });
     return () => oyente.remove();
-  }, [abierta]);
+  }, [abierta, ajustes, apartado, cajon, stats, tutorial]);
 
   if ((!letrasListas && !errorLetras) || (!tablero.cargado && !usuario)) return null;
 
   const pendientesDe = (id: string) => tablero.postits.filter((p) => p.carpetaId === id && p.estado !== 'hecho').length;
+  const completadasDe = (id: string) => tablero.postits.filter((p) => p.carpetaId === id && p.estado === 'hecho').length;
   const total = tablero.carpetas.reduce((suma, c) => suma + pendientesDe(c.id), 0);
 
   // En el móvil basta con llevar el post-it un tercio del camino hacia la columna de al lado.
@@ -74,55 +133,70 @@ export default function App() {
       apuntes={apuntesAqui}
       onAbrir={(nota) => setApunte({ nota })}
       onMover={(id, x, y) => tablero.cambiarApunte(id, { x, y })}
+      onAgarrar={setAgarrando}
+      obstaculos={carpeta ? Object.values(columnas) : undefined}
+      buscarHueco={carpeta ? buscarHueco : undefined}
     >
       {contenido}
     </ConApuntes>
   );
 
+  const medirColumna = (estado: Estado, caja: Caja) => setColumnas((todas) => ({ ...todas, [estado]: caja }));
+
   const inicio = (
     <View style={estilo.llena}>
       <Titulo>IisaBoard</Titulo>
-      {!ordenador && <Text style={estilo.sub}>{total === 1 ? '1 pendiente' : `${total} pendientes`}</Text>}
-      <ScrollView style={estilo.llena} contentContainerStyle={estilo.inicio}>
+      {!ordenador && <Text style={estilo.sub}>{total === 1 ? t('1 pendiente') : t('{n} pendientes', { n: total })}</Text>}
+      <ScrollView style={estilo.llena} contentContainerStyle={estilo.inicio} scrollEnabled={!agarrando}>
         {conNotas(
           <>
         <View style={[estilo.carpetas, apuntesAqui.length === 0 && estilo.llenar]}>
+        <View ref={marcar('bandeja')} style={ordenador ? estilo.tercio : estilo.mitad}>
+          <BandejaDibujo cuantos={enBandeja.length} onPress={() => setBandeja(true)} />
+        </View>
         {tablero.carpetas.map((c, i) => (
-          <View key={c.id} style={ordenador ? estilo.tercio : estilo.mitad}>
+          <View key={c.id} ref={i === 0 ? marcar('carpetas') : undefined} style={ordenador ? estilo.tercio : estilo.mitad}>
             <CarpetaDibujo
               nombre={c.nombre}
               indice={c.color ?? i}
-              pendientes={ordenador ? undefined : pendientesDe(c.id)}
-              onPress={() => {
-                setSobres([]);
-                setAbierta(c.id);
-              }}
+              pendientes={pendientesDe(c.id)}
+              completadas={completadasDe(c.id)}
+              onPress={() => setAbierta(c.id)}
+              onEditar={() => setEditando(c)}
+              dobleClic={ordenador && Platform.OS === 'web'}
             />
           </View>
         ))}
-        {tablero.cargado && tablero.carpetas.length === 0 && <Text style={estilo.vacio}>Crea tu primera carpeta con el botón +.</Text>}
+        {tablero.cargado && tablero.carpetas.length === 0 && (
+          <View ref={marcar('carpetas')} style={estilo.ancho}>
+            <Text style={estilo.vacio}>{t('Crea tu primera carpeta con el botón +.')}</Text>
+          </View>
+        )}
         </View>
         {apuntesAqui.length === 0 && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Crear nota" onPress={() => setApunte({})}>
-            <HojaNotas style={ordenador ? { ...estilo.libreta, ...estilo.mediaHoja } : estilo.libreta} />
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Crear nota')} onPress={() => setApunte({})}>
+            <HojaNotas marca={marcar('hoja')} mensaje={t('Escribe una nota')} style={ordenador ? { ...estilo.libreta, ...estilo.mediaHoja } : estilo.libreta} />
           </Pressable>
         )}
           </>,
         )}
       </ScrollView>
       {/* Fuera del desplazamiento, para que esté siempre a la vista. */}
-      <View style={estilo.mas}>
-        <Boton texto="+" etiqueta="Crear" fondo={color.pink} redondo onPress={() => setMenu(true)} />
+      <View ref={marcar('mas')} style={estilo.mas}>
+        <Boton texto="+" etiqueta={t('Crear')} fondo={color.pink} redondo onPress={() => setMenu(true)} />
       </View>
+    </View>
+  );
+
+  const tituloCarpeta = carpeta && (
+    <View>
+      <Titulo>{carpeta.nombre}</Titulo>
+      {ordenador && <Text style={estilo.ayuda}>{t('(arrastra el post-it para cambiar su estado)')}</Text>}
     </View>
   );
 
   const proyecto = carpeta && (
     <View style={estilo.llena}>
-      <Titulo>{carpeta.nombre}</Titulo>
-      <View style={estilo.volver}>
-        <Boton texto="‹" etiqueta="Volver al inicio" fondo={color.violet} redondo onPress={() => setAbierta(null)} />
-      </View>
       {ordenador ? (
         <Lienzo
           postits={tablero.postits.filter((p) => p.carpetaId === carpeta.id)}
@@ -130,23 +204,30 @@ export default function App() {
           onCambiarEstado={(id, estado) => tablero.cambiarPostit(id, { estado })}
           onCrear={(estado) => setVentana({ estado })}
           envolver={conNotas}
+          onColumna={medirColumna}
+          cabecera={tituloCarpeta}
         />
       ) : (
-        <ScrollView style={estilo.llena} contentContainerStyle={estilo.inicio}>
+        <ScrollView style={estilo.llena} contentContainerStyle={estilo.inicio} scrollEnabled={!agarrando}>
+          {tituloCarpeta}
           {conNotas(
-            <View style={estilo.columnas}>
+            <>
+            <FondoDobleToque onCrear={(estado) => setVentana({ estado })} />
+            <View style={estilo.columnas} pointerEvents="box-none">
           {estados.map((estado) => {
             const todos = tablero.postits.filter((p) => p.carpetaId === carpeta.id && p.estado === estado).sort(ordenar);
-            const recortar = !sobres.includes(estado);
-            const visibles = recortar ? todos.slice(0, VISIBLES) : todos;
             return (
               <View
                 key={estado}
+                pointerEvents="box-none"
                 // La columna de origen pasa por delante de las demás mientras se arrastra.
                 style={[estilo.columna, todos.some((p) => p.id === arrastrando) && estilo.encima]}
-                accessibilityLabel={nombreEstado[estado]}
+                accessibilityLabel={t(nombreEstado[estado])}
+                onLayout={({ nativeEvent: { layout: l } }) =>
+                  medirColumna(estado, { izq: l.x, der: l.x + l.width, arr: l.y, aba: l.y + l.height })
+                }
               >
-                {visibles.map((p) => (
+                {todos.map((p) => (
                   <Nota
                     key={p.id}
                     postit={p}
@@ -156,24 +237,72 @@ export default function App() {
                     onMover={(nuevo) => tablero.cambiarPostit(p.id, { estado: nuevo })}
                   />
                 ))}
-                {todos.length > VISIBLES && (
-                  <Boton
-                    texto={recortar ? `Sobre: ${todos.length - VISIBLES}` : 'Cerrar'}
-                    fondo={color.orange}
-                    onPress={() =>
-                      setSobres(recortar ? [...sobres, estado] : sobres.filter((abierto) => abierto !== estado))
-                    }
-                  />
+                {todos.length > 0 && (
+                  <Pressable accessibilityRole="button" onPress={() => setVentana({ estado })} style={estilo.crear}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={estilo.textoCrear}>
+                      {t('+ Crear post-it')}
+                    </Text>
+                  </Pressable>
                 )}
               </View>
             );
           })}
-            </View>,
+            </View>
+            </>,
           )}
         </ScrollView>
       )}
+      <View style={estilo.volver}>
+        <Boton texto="‹" etiqueta={t('Volver al inicio')} fondo={color.violet} redondo onPress={() => setAbierta(null)} />
+      </View>
       <View style={estilo.mas}>
-        <Boton texto="+" etiqueta="Crear" fondo={color.pink} redondo onPress={() => setMenu(true)} />
+        <Boton texto="+" etiqueta={t('Crear')} fondo={color.pink} redondo onPress={() => setMenu(true)} />
+      </View>
+      <View style={estilo.stats}>
+        <Boton texto={t('Stats')} etiqueta={t('Stats de la carpeta')} dibujo={<DibujoStats />} fondo={color.violet} redondo onPress={() => setStats(true)} />
+      </View>
+    </View>
+  );
+
+  const pantallaStats = stats && (
+    <View style={estilo.llena}>
+      <Stats
+        // Los post-its borrados no cuentan; los de la bandeja solo salen en las generales.
+        postits={carpeta ? tablero.postits.filter((p) => p.carpetaId === carpeta.id) : tablero.postits}
+        ordenador={ordenador}
+        // Los commits no son de ninguna carpeta: solo en las Stats generales.
+        commits={carpeta ? undefined : github.porDia}
+        fallo={!carpeta && github.fallo}
+      />
+      <View style={estilo.volver}>
+        <Boton texto="‹" etiqueta={t('Volver')} fondo={color.violet} redondo onPress={() => setStats(false)} />
+      </View>
+    </View>
+  );
+
+  const pantallaAjustes = ajustes && (
+    <View style={estilo.llena}>
+      <Ajustes
+        apartado={apartado}
+        onApartado={setApartado}
+        perfil={perfil}
+        tablero={tablero}
+        avisos={avisos}
+        idioma={idioma}
+        github={github}
+        onPerfil={() => setAcceso(true)}
+        onTutorial={() => {
+          // El tutorial señala cosas del inicio.
+          irA('inicio');
+          setTutorial(true);
+        }}
+        onBorrarPostit={tablero.borrarPostit}
+        onCambiarClave={cambiarClave}
+        onSalir={salir}
+        onEliminar={eliminarCuenta}
+      />
+      <View style={estilo.volver}>
+        <Boton texto="‹" etiqueta={t('Volver')} fondo={color.violet} redondo onPress={() => (apartado ? setApartado(apartado === 'conectadas' ? 'cuenta' : undefined) : setAjustes(false))} />
       </View>
     </View>
   );
@@ -189,58 +318,85 @@ export default function App() {
                 <View style={estilo.usuario}>
                   {usuario ? (
                     <Pressable
+                      ref={marcar('cuenta')}
                       accessibilityRole="button"
-                      accessibilityLabel="Tu perfil"
+                      accessibilityLabel={t('Tu perfil')}
                       onPress={() => setAcceso(true)}
                       style={estilo.saludo}
                     >
                       <Avatar foto={perfil.foto} tamano={40} />
                       <Text numberOfLines={2} style={estilo.hola}>
-                        {nombrePila ? `Hola,\n${nombrePila}` : 'Hola'}
+                        {nombrePila ? t('Hola, {nombre}', { nombre: `\n${nombrePila}` }) : t('Hola')}
                       </Text>
                     </Pressable>
                   ) : (
-                    <Boton texto="Login" fondo={color.mint} onPress={() => setAcceso(true)} />
+                    <Boton texto={t('Login')} fondo={color.mint} onPress={() => abrirAcceso(false)} />
                   )}
                 </View>
-                {[color.yellow, color.sky, color.violet, color.pink, color.mint].map((tono, i) => (
-                  <View key={i} style={[estilo.raya, { backgroundColor: tono }]} />
-                ))}
+                <View style={estilo.nav}>
+                  <Boton texto={t('Inicio')} fondo={color.yellow} marcado={!abierta && !stats && !ajustes} onPress={() => irA('inicio')} />
+                  <Boton
+                    texto={t('Bandeja')}
+                    fondo={color.sky}
+                    onPress={() => {
+                      irA('inicio');
+                      setBandeja(true);
+                    }}
+                  />
+                  <Boton texto={t('Stats')} fondo={color.violet} marcado={stats && !abierta && !ajustes} onPress={() => irA('stats')} />
+                  <Boton texto={t('Ajustes')} fondo={color.pink} marcado={ajustes} onPress={() => irA('ajustes')} style={estilo.abajo} />
+                </View>
               </View>
-              {proyecto || inicio}
+              {pantallaAjustes || pantallaStats || proyecto || inicio}
             </View>
           ) : (
             <View style={estilo.llena}>
-              {proyecto || inicio}
-              <View style={estilo.nav}>
-                <Boton texto="Inicio" fondo={color.yellow} marcado={!abierta} onPress={() => setAbierta(null)} />
-                <Boton texto="Bandeja" fondo={color.sky} />
-                <Boton texto="Stats" fondo={color.violet} />
-                <Boton texto="Cuenta" fondo={color.mint} onPress={() => setAcceso(true)} />
-              </View>
+              {pantallaAjustes || pantallaStats || proyecto || inicio}
+              <Pestana marca={marcar('cuenta')} onAbrir={() => setCajon(true)} />
             </View>
           )}
         </Pizarra>
 
+        {!ordenador && (
+          <Cajon
+            abierto={cajon}
+            onCerrar={() => setCajon(false)}
+            conSesion={!!usuario}
+            nombre={nombrePila}
+            foto={perfil.foto}
+            enInicio={!abierta && !stats && !ajustes}
+            onInicio={() => irA('inicio')}
+            enStats={stats && !abierta && !ajustes}
+            onStats={() => irA('stats')}
+            enAjustes={ajustes}
+            onAjustes={() => irA('ajustes')}
+            onLogin={() => abrirAcceso(false)}
+          />
+        )}
+        {tutorial && usuario && !acceso && !bienvenida && (
+          <Tutorial blancos={blancos} ordenador={ordenador} onFin={() => setTutorial(false)} />
+        )}
+        {comprobada && !usuario && !acceso && <Portada onCrear={() => abrirAcceso(true)} onEntrar={() => abrirAcceso(false)} />}
+        {usuario && !acceso && bienvenida && <Bienvenida nombre={nombrePila} onIniciar={() => setBienvenida(false)} />}
         {menu && (
-          <Ventana titulo="Crear" onCerrar={() => setMenu(false)}>
-            <Boton
-              texto="Crear nota"
-              fondo={color.yellow}
-              onPress={() => {
-                setMenu(false);
-                setApunte({});
-              }}
-            />
-            <Boton
-              texto={carpeta ? 'Crear post-it' : 'Nueva carpeta'}
-              fondo={color.pink}
-              onPress={() => {
-                setMenu(false);
-                if (carpeta) setVentana({});
-                else setNuevaCarpeta(true);
-              }}
-            />
+          <Ventana titulo={t('Crear')} onCerrar={() => setMenu(false)}>
+            <View style={estilo.dibujos}>
+              <Dibujo
+                tipo="nota"
+                onPress={() => {
+                  setMenu(false);
+                  setApunte({});
+                }}
+              />
+              <Dibujo
+                tipo={carpeta ? 'post-it' : 'carpeta'}
+                onPress={() => {
+                  setMenu(false);
+                  if (carpeta) setVentana({});
+                  else setNuevaCarpeta(true);
+                }}
+              />
+            </View>
           </Ventana>
         )}
         {apunte && (
@@ -250,9 +406,17 @@ export default function App() {
               if (apunte.nota) return tablero.cambiarApunte(apunte.nota.id, datos);
               // Cada nota nueva cae un poco desplazada, para que no tape a la anterior.
               const paso = (apuntesAqui.length % 5) * 0.06;
-              tablero.crearApunte({ ...datos, sitio, x: 0.4 + paso, y: 16 + paso * 500 });
+              const hueco = carpeta && buscarHueco.current?.(datos.papel);
+              tablero.crearApunte({ ...datos, sitio, ...(hueco || { x: 0.4 + paso, y: 16 + paso * 500 }) });
             }}
             onBorrar={() => apunte.nota && tablero.borrarApunte(apunte.nota.id)}
+            carpetas={carpeta ? undefined : tablero.carpetas}
+            // La nota se convierte en un post-it pendiente; dentro de una carpeta se queda en ella.
+            onPasar={(texto, carpetaId) => {
+              if (!apunte.nota) return;
+              tablero.crearPostit({ carpetaId: carpetaId ?? carpeta?.id ?? BANDEJA, texto, estado: 'pendiente' });
+              tablero.borrarApunte(apunte.nota.id);
+            }}
             onCerrar={() => setApunte(null)}
           />
         )}
@@ -260,8 +424,17 @@ export default function App() {
           <VentanaCarpeta
             // De partida se propone un color distinto al de la carpeta anterior.
             colorInicial={tablero.carpetas.length % coloresCarpeta.length}
-            onCrear={tablero.crearCarpeta}
+            onGuardar={tablero.crearCarpeta}
             onCerrar={() => setNuevaCarpeta(false)}
+          />
+        )}
+        {editando && (
+          <VentanaCarpeta
+            inicial={editando.nombre}
+            colorInicial={editando.color ?? tablero.carpetas.findIndex((c) => c.id === editando.id) % coloresCarpeta.length}
+            onGuardar={(nombre, tono) => tablero.cambiarCarpeta(editando.id, { nombre, color: tono })}
+            onBorrar={() => tablero.borrarCarpeta(editando.id)}
+            onCerrar={() => setEditando(null)}
           />
         )}
         {acceso && (
@@ -270,23 +443,47 @@ export default function App() {
             perfil={perfil}
             onGuardarPerfil={(datos) => guardarPerfil(usuario!.uid, datos)}
             onEntrar={entrar}
-            onCrearCuenta={crearCuenta}
-            onSalir={salir}
+            onCrearCuenta={(correo, clave, nombre) => crearCuenta(correo, clave, nombre).then(() => setTutorial(true))}
+            // Desde Ajustes, el perfil no ofrece volver a Ajustes.
+            onAjustes={
+              ajustes
+                ? undefined
+                : () => {
+                    setAcceso(false);
+                    irA('ajustes');
+                  }
+            }
+            crearAlAbrir={crear}
             onCerrar={() => setAcceso(false)}
           />
         )}
-        {ventana && carpeta && (
+        {bandeja && !ventana && (
+          <VentanaBandeja
+            postits={enBandeja}
+            onAbrir={(postit) => setVentana({ postit })}
+            onCrear={() => setVentana({})}
+            onCambiarEstado={(id, estado) => tablero.cambiarPostit(id, { estado })}
+            carpetas={tablero.carpetas}
+            onACarpeta={(id, carpetaId) => tablero.cambiarPostit(id, { carpetaId })}
+            onCerrar={() => setBandeja(false)}
+          />
+        )}
+        {ventana && destino && (
           <VentanaPostit
             postit={ventana.postit}
             estadoInicial={ventana.estado}
             onGuardar={(datos) =>
               ventana.postit
                 ? tablero.cambiarPostit(ventana.postit.id, datos)
-                : tablero.crearPostit({ ...datos, carpetaId: carpeta.id })
+                : tablero.crearPostit({ ...datos, carpetaId: destino })
             }
             onMover={(estado) => ventana.postit && tablero.cambiarPostit(ventana.postit.id, { estado })}
             onBorrar={() => ventana.postit && tablero.borrarPostit(ventana.postit.id)}
             onCerrar={() => setVentana(null)}
+            {...(destino === BANDEJA && {
+              carpetas: tablero.carpetas,
+              onACarpeta: (carpetaId: string) => ventana.postit && tablero.cambiarPostit(ventana.postit.id, { carpetaId }),
+            })}
           />
         )}
       </SafeAreaView>
@@ -303,36 +500,26 @@ const estilo = StyleSheet.create({
   // Con la hoja en blanco, las carpetas ocupan el hueco que sobre para que quede abajo.
   llenar: { flexGrow: 1 },
   carpetas: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', padding: 11, paddingBottom: 20 },
-  mitad: { width: '50%', paddingHorizontal: 9, marginBottom: 8 },
+  mitad: { width: '50%', paddingHorizontal: 9, marginTop: 8, marginBottom: 8 },
   tercio: { width: 180, marginHorizontal: 11, marginTop: 8 },
-  vacio: { flex: 1, fontFamily: letra.texto, fontSize: 15, color: color.ink, textAlign: 'center', marginTop: 30 },
+  ancho: { width: '100%' },
+  vacio: { width: '100%', fontFamily: letra.texto, fontSize: 15, color: color.ink, textAlign: 'center', marginTop: 30 },
   libreta: { marginHorizontal: 16, marginBottom: 12 },
   mediaHoja: { width: '50%', alignSelf: 'center' },
-  volver: { position: 'absolute', top: 10, left: 14 },
+  volver: { position: 'absolute', top: 10, left: 14, zIndex: 16 },
+  ayuda: { fontFamily: letra.rotulador, fontSize: 18, color: color.royal, textAlign: 'center', paddingHorizontal: 20 },
   columnas: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 16, paddingBottom: 90 },
   columna: { flex: 1 },
   encima: { zIndex: 10 },
+  crear: { marginTop: 8, borderWidth: 2, borderStyle: 'dashed', borderColor: color.ink, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 2, alignItems: 'center' },
+  textoCrear: { fontFamily: letra.texto, fontSize: 13, color: color.ink },
+  dibujos: { flexDirection: 'row', gap: 14 },
   mas: { position: 'absolute', right: 18, bottom: 18 },
+  stats: { position: 'absolute', top: 10, right: 14, zIndex: 16 },
   barra: { width: 140, borderRightWidth: 2, borderRightColor: color.royal },
+  nav: { flex: 1, paddingVertical: 16, paddingHorizontal: 8, gap: 18 },
+  abajo: { marginTop: 'auto' },
   saludo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   hola: { flex: 1, fontFamily: letra.fuerte, fontSize: 14, color: color.ink },
   usuario: { padding: 12, borderBottomWidth: 2, borderBottomColor: color.royal },
-  raya: {
-    height: 18,
-    marginTop: 22,
-    marginHorizontal: 16,
-    borderRadius: 99,
-    borderWidth: 2,
-    borderColor: color.ink,
-    boxShadow: `3px 3px 0px ${color.sombra}`,
-  },
-  nav: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderTopWidth: 2,
-    borderTopColor: color.ink,
-    backgroundColor: '#fff',
-  },
 });

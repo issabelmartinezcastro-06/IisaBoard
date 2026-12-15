@@ -1,22 +1,25 @@
 // Notas escritas a boli que se dejan donde se quiera, en el inicio o dentro de una carpeta.
-import { useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, useWindowDimensions, View } from 'react-native';
-import { Apunte, Letra, Papel, Tinta } from './datos';
+import { Clave, t } from './idioma';
+import { MutableRefObject, useRef, useState } from 'react';
+import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, TextStyle, useWindowDimensions, View } from 'react-native';
+import { Apunte, Letra, Papel, Tinta, Carpeta } from './datos';
 import { Boton } from './piezas';
 import { ANCHO_ORDENADOR, color, letra } from './tema';
-import { Ventana } from './ventanas';
+import { BANDEJA } from './bandeja';
+import { ElegirCarpeta, Ventana } from './ventanas';
+import { Text, TextInput } from './texto';
 
-const papeles: { id: Papel; nombre: string; ancho: number; alto: number }[] = [
+const papeles: { id: Papel; nombre: Clave; ancho: number; alto: number }[] = [
   { id: 'alargada', nombre: 'Alargada', ancho: 320, alto: 96 },
   { id: 'corta', nombre: 'Corta', ancho: 150, alto: 156 },
   { id: 'celo', nombre: 'Con celo', ancho: 150, alto: 144 },
 ];
-const letras: { id: Letra; nombre: string; familia: string; tamano: number }[] = [
+const letras: { id: Letra; nombre: Clave; familia: string; tamano: number }[] = [
   { id: 'caveat', nombre: 'Cursiva', familia: 'Caveat_600SemiBold', tamano: 20 },
   { id: 'kalam', nombre: 'Redonda', familia: 'Kalam_400Regular', tamano: 15 },
   { id: 'gochi', nombre: 'Imprenta', familia: 'GochiHand_400Regular', tamano: 18 },
 ];
-const tintas: { id: Tinta; nombre: string; tono: string }[] = [
+const tintas: { id: Tinta; nombre: Clave; tono: string }[] = [
   { id: 'negro', nombre: 'Boli negro', tono: color.ink },
   { id: 'azul', nombre: 'Boli azul', tono: color.royal },
 ];
@@ -25,6 +28,34 @@ const TOPE = 8; // lo más arriba que puede quedar una nota
 const HUECO_FINAL = 90; // para que el botón + no tape la última
 // Las notas creadas antes guardaban la altura como proporción (de 0 a 1).
 const arriba = (n: Apunte) => (n.y <= 1 ? Math.max(TOPE, n.y * 400) : n.y);
+
+const ESTRECHO = 600;
+
+export type Caja = { izq: number; der: number; arr: number; aba: number };
+
+// Baja desde `y` hasta que el hueco no pise ninguna de las cajas.
+function bajar(izq: number, ancho: number, y: number, alto: number, cajas: Caja[]) {
+  for (const o of [...cajas].sort((a, b) => a.arr - b.arr)) {
+    if (izq < o.der && izq + ancho > o.izq && y < o.aba + 14 && y + alto + 14 > o.arr) y = o.aba + 14;
+  }
+  return y;
+}
+
+function colocar(apuntes: Apunte[], anchoArea: number, altos: Record<string, number>, fijas: Caja[]) {
+  const sitios: Record<string, number> = {};
+  const ocupado: Caja[] = [];
+  for (const n of [...apuntes].sort((a, b) => arriba(a) - arriba(b))) {
+    const papel = papeles.find((p) => p.id === n.papel) ?? papeles[0];
+    const ancho = Math.min(papel.ancho, anchoArea - 16);
+    const alto = altos[n.id] ?? papel.alto;
+    const izq = n.x * Math.max(1, anchoArea - ancho);
+    // Nunca encima de los post-its; en el móvil, tampoco unas notas sobre otras.
+    const y = bajar(izq, ancho, arriba(n), alto, anchoArea < ESTRECHO ? [...fijas, ...ocupado] : fijas);
+    sitios[n.id] = y;
+    ocupado.push({ izq, der: izq + ancho, arr: y, aba: y + alto });
+  }
+  return sitios;
+}
 
 const estiloTexto = (apunte: { letra: Letra; tinta: Tinta }) => {
   const l = letras.find((x) => x.id === apunte.letra) ?? letras[0];
@@ -63,9 +94,11 @@ function Suelta({
   onAlto,
   onAbrir,
   onMover,
+  onAgarrar,
 }: {
   apunte: Apunte;
   anchoArea: number;
+  onAgarrar: (agarrada: boolean) => void; // para que la pantalla no se desplace mientras tanto
   onAlto: (alto: number) => void;
   onAbrir: () => void;
   onMover: (x: number, y: number) => void;
@@ -77,29 +110,38 @@ function Suelta({
   const arrastrado = useRef(false);
   // De lado a lado se guarda en proporción; hacia abajo en puntos, porque la pantalla puede crecer.
   const libre = Math.max(1, anchoArea - ancho);
-  const actual = useRef({ apunte, libre, onMover });
-  actual.current = { apunte, libre, onMover };
+  // Con el dedo, deslizar mueve la pantalla: para mover la nota antes hay que dejarla pulsada.
+  const mantener = anchoArea < ESTRECHO;
+  const lista = useRef(false);
+  const moviendo = useRef(false);
+  const actual = useRef({ apunte, libre, onMover, onAgarrar, mantener });
+  actual.current = { apunte, libre, onMover, onAgarrar, mantener };
+  const soltar = () => {
+    lista.current = false;
+    moviendo.current = false;
+    desplazado.setValue({ x: 0, y: 0 });
+    setAgarrada(false);
+    actual.current.onAgarrar(false);
+  };
 
   const gesto = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => Math.hypot(g.dx, g.dy) > 8,
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        actual.current.mantener ? lista.current : Math.hypot(g.dx, g.dy) > 8,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         arrastrado.current = true;
+        moviendo.current = true;
         setAgarrada(true);
       },
       onPanResponderMove: (_, g) =>
         desplazado.setValue({ x: g.dx, y: Math.max(g.dy, TOPE - arriba(actual.current.apunte)) }),
       onPanResponderRelease: (_, g) => {
         const { apunte, libre, onMover } = actual.current;
-        desplazado.setValue({ x: 0, y: 0 });
-        setAgarrada(false);
+        soltar();
         onMover(Math.max(0, Math.min(1, apunte.x + g.dx / libre)), Math.max(TOPE, arriba(apunte) + g.dy));
       },
-      onPanResponderTerminate: () => {
-        desplazado.setValue({ x: 0, y: 0 });
-        setAgarrada(false);
-      },
+      onPanResponderTerminate: soltar,
     }),
   ).current;
 
@@ -110,14 +152,22 @@ function Suelta({
       style={[
         estilo.suelta,
         { width: ancho, left: apunte.x * libre, top: arriba(apunte), transform: desplazado.getTranslateTransform() },
-        agarrada && estilo.encima,
+        agarrada && [estilo.encima, estilo.levantada],
       ]}
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Nota: ${apunte.texto}`}
+        accessibilityLabel={t('Nota: {texto}', { texto: apunte.texto })}
         onPressIn={() => (arrastrado.current = false)}
         onPress={() => !arrastrado.current && onAbrir()}
+        onLongPress={() => {
+          if (!mantener) return;
+          lista.current = true;
+          setAgarrada(true);
+          onAgarrar(true);
+        }}
+        // Si se suelta sin haberla movido, se queda donde estaba.
+        onPressOut={() => lista.current && !moviendo.current && soltar()}
       >
         <Hoja papel={apunte.papel}>
           <Text selectable={false} style={estiloTexto(apunte)}>
@@ -135,21 +185,49 @@ export function ConApuntes({
   apuntes,
   onAbrir,
   onMover,
+  onAgarrar,
+  obstaculos,
+  buscarHueco,
   children,
 }: {
+  // Dentro de una carpeta: lo que ocupan las columnas de post-its. Las notas van por cualquier otro sitio.
+  obstaculos?: Caja[];
+  buscarHueco?: MutableRefObject<((papel: Papel) => { x: number; y: number }) | null>;
   apuntes: Apunte[];
   onAbrir: (apunte: Apunte) => void;
   onMover: (id: string, x: number, y: number) => void;
+  onAgarrar: (agarrada: boolean) => void;
   children: React.ReactNode;
 }) {
   const [ancho, setAncho] = useState(0);
   const [altos, setAltos] = useState<Record<string, number>>({});
-  const fondo = Math.max(0, ...apuntes.map((n) => arriba(n) + (altos[n.id] ?? 160)));
+  const sitios = colocar(apuntes, ancho, altos, obstaculos ?? []);
+  const fondo = Math.max(0, ...apuntes.map((n) => sitios[n.id] + (altos[n.id] ?? 160)));
+  const libre = !!obstaculos;
+  if (buscarHueco) {
+    // El sitio más alto donde cabe una nota nueva sin tapar nada.
+    buscarHueco.current = (papel) => {
+      const p = papeles.find((x) => x.id === papel) ?? papeles[0];
+      const mide = Math.min(p.ancho, ancho - 16);
+      const margen = Math.max(1, ancho - mide);
+      const ocupado = apuntes.map((n) => {
+        const otro = papeles.find((x) => x.id === n.papel) ?? papeles[0];
+        const w = Math.min(otro.ancho, ancho - 16);
+        const izq = n.x * Math.max(1, ancho - w);
+        return { izq, der: izq + w, arr: sitios[n.id], aba: sitios[n.id] + (altos[n.id] ?? otro.alto) };
+      });
+      const huecos = [0.5, 0.75, 1, 0.25, 0].map((x) => ({
+        x,
+        y: bajar(x * margen, mide, 24, p.alto, [...(obstaculos ?? []), ...ocupado]),
+      }));
+      return huecos.reduce((mejor, h) => (h.y < mejor.y ? h : mejor));
+    };
+  }
   return (
-    <View style={estilo.envoltorio}>
+    <View style={[estilo.envoltorio, libre && apuntes.length > 0 && { minHeight: fondo + HUECO_FINAL }]}>
       {children}
       <View
-        style={[estilo.zona, apuntes.length > 0 && { flexGrow: 1, minHeight: fondo + HUECO_FINAL }]}
+        style={[estilo.zona, libre ? estilo.sobre : apuntes.length > 0 && { flexGrow: 1, minHeight: fondo + HUECO_FINAL }]}
         pointerEvents="box-none"
         onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
       >
@@ -157,11 +235,12 @@ export function ConApuntes({
           apuntes.map((n) => (
             <Suelta
               key={n.id}
-              apunte={n}
+              apunte={{ ...n, y: Math.max(TOPE, sitios[n.id]) }}
               anchoArea={ancho}
               onAlto={(alto) => setAltos((todos) => (todos[n.id] === alto ? todos : { ...todos, [n.id]: alto }))}
               onAbrir={() => onAbrir(n)}
               onMover={(x, y) => onMover(n.id, x, y)}
+              onAgarrar={onAgarrar}
             />
           ))}
       </View>
@@ -173,8 +252,13 @@ export function VentanaApunte({
   apunte,
   onGuardar,
   onBorrar,
+  onPasar,
+  carpetas,
   onCerrar,
 }: {
+  // Convierte en post-it una nota ya creada. Sin carpetaId, va donde está la nota.
+  onPasar: (texto: string, carpetaId?: string) => void;
+  carpetas?: Carpeta[]; // solo en las notas del inicio: se elige entre bandeja o carpeta
   apunte?: Apunte;
   onGuardar: (datos: Pick<Apunte, 'texto' | 'papel' | 'letra' | 'tinta'>) => void;
   onBorrar: () => void;
@@ -186,6 +270,11 @@ export function VentanaApunte({
   const [tinta, setTinta] = useState<Tinta>(apunte?.tinta ?? 'negro');
   const pantalla = useWindowDimensions();
   const ordenador = pantalla.width >= ANCHO_ORDENADOR;
+  const [pasando, setPasando] = useState<'donde' | 'carpeta'>();
+  const pasar = (carpetaId?: string) => {
+    onPasar(texto.trim(), carpetaId);
+    onCerrar();
+  };
   const guardar = () => {
     if (!texto.trim()) return;
     onGuardar({ texto: texto.trim(), papel, letra: tipo, tinta });
@@ -204,8 +293,20 @@ export function VentanaApunte({
     </Pressable>
   );
 
+  if (pasando === 'donde') {
+    return (
+      <Ventana titulo={t('Pasar a post-it')} onCerrar={() => setPasando(undefined)}>
+        <Boton texto={t('Bandeja')} fondo={color.sky} onPress={() => pasar(BANDEJA)} />
+        <Boton texto={t('Carpeta')} fondo={color.violet} onPress={() => setPasando('carpeta')} />
+      </Ventana>
+    );
+  }
+  if (pasando === 'carpeta') {
+    return <ElegirCarpeta titulo={t('Carpeta')} carpetas={carpetas} onElegir={pasar} onCerrar={() => setPasando('donde')} />;
+  }
+
   return (
-    <Ventana titulo={apunte ? 'Tu nota' : 'Nueva nota'} ancha={ordenador} onCerrar={onCerrar}>
+    <Ventana titulo={apunte ? t('Tu nota') : t('Nueva nota')} ancha={ordenador} onCerrar={onCerrar}>
       {/* En el ordenador, las opciones a un lado y la nota al otro; en el móvil, la nota arriba. */}
       {/* En pantallas bajas se puede desplazar, para que no se salga. */}
       <ScrollView style={{ maxHeight: pantalla.height - 130 }} contentContainerStyle={ordenador ? estilo.dos : estilo.arriba}>
@@ -213,36 +314,47 @@ export function VentanaApunte({
       <TextInput
         autoFocus
         multiline
-        accessibilityLabel="Texto de la nota"
-        placeholder="Escribe tu nota"
+        accessibilityLabel={t('Texto de la nota')}
+        placeholder={t('Escribe tu nota')}
         placeholderTextColor="#999"
         maxLength={500}
         value={texto}
         onChangeText={setTexto}
         style={[estilo.campo, estiloTexto({ letra: tipo, tinta })]}
       />
-      <View style={estilo.fila}>{papeles.map((p) => opcion(p.id, p.nombre, papel === p.id, () => setPapel(p.id)))}</View>
+      <View style={estilo.fila}>{papeles.map((p) => opcion(p.id, t(p.nombre), papel === p.id, () => setPapel(p.id)))}</View>
       <View style={estilo.fila}>{letras.map((l) =>
-          opcion(l.id, l.nombre, tipo === l.id, () => setTipo(l.id), { fontFamily: l.familia, fontSize: l.tamano }),
+          opcion(l.id, t(l.nombre), tipo === l.id, () => setTipo(l.id), { fontFamily: l.familia, fontSize: l.tamano }),
         )}</View>
       <View style={estilo.tintas}>
-        {tintas.map((t) => (
+        {tintas.map((tinta_) => (
           <Pressable
-            key={t.id}
+            key={tinta_.id}
             accessibilityRole="button"
-            accessibilityLabel={t.nombre}
-            accessibilityState={{ selected: tinta === t.id }}
-            onPress={() => setTinta(t.id)}
-            style={[estilo.circulo, tinta === t.id && estilo.circuloElegido]}
+            accessibilityLabel={t(tinta_.nombre)}
+            accessibilityState={{ selected: tinta === tinta_.id }}
+            onPress={() => setTinta(tinta_.id)}
+            style={[estilo.circulo, tinta === tinta_.id && estilo.circuloElegido]}
           >
-            <View style={[estilo.gota, { backgroundColor: t.tono }]} />
+            <View style={[estilo.gota, { backgroundColor: tinta_.tono }]} />
           </Pressable>
         ))}
       </View>
-      <Boton texto="Guardar nota" fondo={color.pink} onPress={guardar} />
+      <Boton texto={t('Guardar nota')} fondo={color.pink} onPress={guardar} />
       {apunte && (
         <Boton
-          texto="Borrar nota"
+          texto={t('Pasar a post-it')}
+          fondo={color.sky}
+          onPress={() => {
+            if (!texto.trim()) return;
+            if (carpetas) setPasando('donde');
+            else pasar();
+          }}
+        />
+      )}
+      {apunte && (
+        <Boton
+          texto={t('Borrar nota')}
           fondo={color.orange}
           onPress={() => {
             onBorrar();
@@ -254,7 +366,7 @@ export function VentanaApunte({
       <View style={[estilo.previa, ordenador && estilo.previaLado]}>
         <View style={{ width: '100%', maxWidth: (papeles.find((p) => p.id === papel) ?? papeles[0]).ancho }}>
           <Hoja papel={papel}>
-            <Text style={[estiloTexto({ letra: tipo, tinta }), !texto && estilo.vacio]}>{texto || 'Escribe tu nota'}</Text>
+            <Text style={[estiloTexto({ letra: tipo, tinta }), !texto && estilo.vacio]}>{texto || t('Escribe tu nota')}</Text>
           </Hoja>
         </View>
       </View>
@@ -266,6 +378,7 @@ export function VentanaApunte({
 const estilo = StyleSheet.create({
   envoltorio: { flexGrow: 1 },
   zona: { zIndex: 5 },
+  sobre: { ...StyleSheet.absoluteFill },
   dos: { flexDirection: 'row', gap: 16 },
   una: { gap: 14 },
   arriba: { flexDirection: 'column-reverse', gap: 14 },
@@ -275,6 +388,7 @@ const estilo = StyleSheet.create({
   vacio: { opacity: 0.4 },
   suelta: { position: 'absolute' },
   encima: { zIndex: 20 },
+  levantada: { opacity: 0.85 },
   hoja: { backgroundColor: color.papel, boxShadow: '0px 4px 9px rgba(20,20,40,0.22)' },
   torcida: { backgroundColor: '#fff', transform: [{ rotate: '-2deg' }] },
   renglones: { ...StyleSheet.absoluteFill, overflow: 'hidden' },

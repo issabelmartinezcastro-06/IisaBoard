@@ -13,7 +13,9 @@ export type Postit = {
   texto: string;
   estado: Estado;
   fecha?: string; // AAAA-MM-DD
+  hora?: string; // HH:MM, a la que avisar ese día
   creado: number;
+  completado?: number; // cuándo pasó a "hecho"; los antiguos no lo tienen
 };
 
 export type Papel = 'alargada' | 'corta' | 'celo';
@@ -36,6 +38,12 @@ type Tablero = { carpetas: Carpeta[]; postits: Postit[]; apuntes: Apunte[] };
 const CLAVE = 'iisaboard.tablero';
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+// Apunta cuándo se completa un post-it y lo olvida si deja de estar hecho.
+const conCompletado = (antes: Estado | undefined, cambios: Partial<Postit>): Partial<Postit> => {
+  if (!cambios.estado || cambios.estado === antes) return cambios;
+  return { ...cambios, completado: cambios.estado === 'hecho' ? Date.now() : undefined };
+};
+
 const VACIO: Tablero = { carpetas: [], postits: [], apuntes: [] };
 const avisar = (error: unknown) => console.error('No se pudo sincronizar', error);
 
@@ -50,7 +58,7 @@ const limpiar = <T extends object>(datos: T) =>
 export function useTablero(uid?: string) {
   const [local, setLocal] = useState<Tablero>(VACIO);
   const [localCargado, setLocalCargado] = useState(false);
-  const [remoto, setRemoto] = useState<{ uid?: string } & Partial<Tablero>>({});
+  const [remoto, setRemoto] = useState<{ uid?: string; dudoso?: boolean } & Partial<Tablero>>({});
 
   useEffect(() => {
     AsyncStorage.getItem(CLAVE)
@@ -76,7 +84,14 @@ export function useTablero(uid?: string) {
     const escuchar = (coleccion: keyof Tablero) =>
       onSnapshot(
         collection(nube, 'usuarios', uid, coleccion),
-        (foto) => setRemoto((r) => ({ ...r, uid, [coleccion]: foto.docs.map((d) => d.data()) })),
+        (foto) =>
+          setRemoto((r) => ({
+            ...r,
+            uid,
+            [coleccion]: foto.docs.map((d) => d.data()),
+            // Sin conexión puede llegar vacío sin que lo esté.
+            ...(coleccion === 'postits' && { dudoso: foto.empty && foto.metadata.fromCache }),
+          })),
         avisar,
       );
     const dejarCarpetas = escuchar('carpetas');
@@ -116,17 +131,38 @@ export function useTablero(uid?: string) {
   return {
     ...tablero,
     cargado: uid ? remotoListo : localCargado,
+    dudoso: !!uid && !!remoto.dudoso,
     crearCarpeta: (nombre: string, color: number) => {
       const carpeta = { id: nuevoId(), nombre, color };
       if (uid) setDoc(documento(uid, 'carpetas', carpeta.id), carpeta).catch(avisar);
       else setLocal((t) => ({ ...t, carpetas: [...t.carpetas, carpeta] }));
     },
+    cambiarCarpeta: (id: string, cambios: Partial<Carpeta>) => {
+      if (uid) updateDoc(documento(uid, 'carpetas', id), limpiar(cambios)).catch(avisar);
+      else setLocal((t) => ({ ...t, carpetas: t.carpetas.map((c) => (c.id === id ? { ...c, ...cambios } : c)) }));
+    },
+    // Con la carpeta se van sus post-its y sus notas.
+    borrarCarpeta: (id: string) => {
+      if (!uid) {
+        return setLocal((t) => ({
+          carpetas: t.carpetas.filter((c) => c.id !== id),
+          postits: t.postits.filter((p) => p.carpetaId !== id),
+          apuntes: t.apuntes.filter((a) => a.sitio !== id),
+        }));
+      }
+      Promise.all([
+        ...tablero.postits.filter((p) => p.carpetaId === id).map((p) => deleteDoc(documento(uid, 'postits', p.id))),
+        ...tablero.apuntes.filter((a) => a.sitio === id).map((a) => deleteDoc(documento(uid, 'apuntes', a.id))),
+        deleteDoc(documento(uid, 'carpetas', id)),
+      ]).catch(avisar);
+    },
     crearPostit: (datos: Omit<Postit, 'id' | 'creado'>) => {
-      const postit = { ...datos, id: nuevoId(), creado: Date.now() };
+      const postit = { ...conCompletado(undefined, datos), id: nuevoId(), creado: Date.now() } as Postit;
       if (uid) setDoc(documento(uid, 'postits', postit.id), limpiar(postit)).catch(avisar);
       else setLocal((t) => ({ ...t, postits: [...t.postits, postit] }));
     },
-    cambiarPostit: (id: string, cambios: Partial<Postit>) => {
+    cambiarPostit: (id: string, pedidos: Partial<Postit>) => {
+      const cambios = conCompletado(tablero.postits.find((p) => p.id === id)?.estado, pedidos);
       if (!uid) {
         return setLocal((t) => ({ ...t, postits: t.postits.map((p) => (p.id === id ? { ...p, ...cambios } : p)) }));
       }
@@ -177,6 +213,16 @@ export function leerFecha(texto: string, hoy = new Date()): string | null {
   const fecha = new Date(anio, mes - 1, dia);
   if (fecha.getMonth() !== mes - 1 || fecha.getDate() !== dia) return null;
   return `${anio}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
+
+// "9" o "9:30" -> "09:00" o "09:30".
+export function leerHora(texto: string): string | null {
+  const partes = /^(\d{1,2})(?:[:.](\d{2}))?$/.exec(texto.trim());
+  if (!partes) return null;
+  const hora = Number(partes[1]);
+  const minutos = Number(partes[2] ?? 0);
+  if (hora > 23 || minutos > 59) return null;
+  return `${String(hora).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`;
 }
 
 export const fechaCorta = (fecha: string) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
