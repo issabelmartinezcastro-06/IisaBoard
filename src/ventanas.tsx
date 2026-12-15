@@ -3,7 +3,10 @@ import { ComponentProps, ReactNode, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Carpeta, enlaceCalendario, Estado, estados, fechaCorta, leerFecha, leerHora, Postit } from './datos';
-import { Avatar, Boton, DibujoCalendario } from './piezas';
+import { Avatar, Boton, Candado, DibujoCalendario } from './piezas';
+import { idiomaActual } from './idioma';
+import { desbloqueado, nombreEn, objetos } from './logros';
+import { glifos } from './personalizar';
 import { AjusteFoto } from './ajuste';
 import { elegirFoto, Foto, recortarFoto } from './foto';
 import { codigoDelEnlace, mensajeAlEliminar, mensajeAlRecuperar, mensajeDeError, Perfil, recuperacion } from './sesion';
@@ -114,22 +117,30 @@ export function Seguro({ aviso, onSi, onNo }: { aviso: string; onSi: () => void;
 export function VentanaCarpeta({
   inicial,
   colorInicial,
+  tituloInicial,
+  pegatinaInicial,
+  nivel,
   onGuardar,
   onBorrar,
   onCerrar,
 }: {
   inicial?: string; // el nombre actual; sin él, se está creando una carpeta
   colorInicial: number;
-  onGuardar: (nombre: string, color: number) => void;
+  tituloInicial?: string;
+  pegatinaInicial?: string;
+  nivel: number; // lo que se puede elegir depende del nivel
+  onGuardar: (nombre: string, color: number, titulo: string, pegatina: string) => void;
   onBorrar?: () => void;
   onCerrar: () => void;
 }) {
   const [nombre, setNombre] = useState(inicial ?? '');
   const [elegido, setElegido] = useState(colorInicial);
   const [borrando, setBorrando] = useState(false);
+  const [titulo, setTitulo] = useState(tituloInicial || 'rotulador');
+  const [pegatina, setPegatina] = useState(pegatinaInicial ?? '');
   const crear = () => {
     if (!nombre.trim()) return;
-    onGuardar(nombre.trim(), elegido);
+    onGuardar(nombre.trim(), elegido, titulo, pegatina);
     onCerrar();
   };
   if (borrando) {
@@ -168,6 +179,50 @@ export function VentanaCarpeta({
             style={[estilo.circuloColor, { backgroundColor: tono.delante }, elegido === i && estilo.circuloElegido]}
           />
         ))}
+      </View>
+      <Text style={estilo.rotuloOpciones}>{t('Título')}</Text>
+      <View style={estilo.opcionesCarpeta}>
+        {objetos.filter((x) => x.categoria === 'titulo').map((x) => {
+          const abierta = desbloqueado(x, nivel);
+          return (
+            <Pressable
+              key={x.id}
+              accessibilityRole="button"
+              accessibilityLabel={abierta ? nombreEn(x.nombre, idiomaActual()) : t('Se desbloquea en el nivel {n}', { n: x.nivel })}
+              accessibilityState={{ selected: titulo === x.id, disabled: !abierta }}
+              onPress={() => abierta && setTitulo(x.id)}
+              style={[estilo.opcionCarpeta, titulo === x.id && estilo.opcionCarpetaElegida, !abierta && estilo.opcionBloqueada]}
+            >
+              {abierta ? <Text style={estilo.textoOpcionCarpeta}>{nombreEn(x.nombre, idiomaActual())}</Text> : <><Candado tamano={13} /><Text style={estilo.textoOpcionCarpeta}>{t('Nv {n}', { n: x.nivel })}</Text></>}
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={estilo.rotuloOpciones}>{t('Pegatina')}</Text>
+      <View style={estilo.opcionesCarpeta}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: !pegatina }}
+          onPress={() => setPegatina('')}
+          style={[estilo.opcionCarpeta, !pegatina && estilo.opcionCarpetaElegida]}
+        >
+          <Text style={estilo.textoOpcionCarpeta}>{t('Ninguna')}</Text>
+        </Pressable>
+        {objetos.filter((x) => x.categoria === 'pegatina').map((x) => {
+          const abierta = desbloqueado(x, nivel);
+          return (
+            <Pressable
+              key={x.id}
+              accessibilityRole="button"
+              accessibilityLabel={abierta ? nombreEn(x.nombre, idiomaActual()) : t('Se desbloquea en el nivel {n}', { n: x.nivel })}
+              accessibilityState={{ selected: pegatina === x.id, disabled: !abierta }}
+              onPress={() => abierta && setPegatina(x.id)}
+              style={[estilo.opcionCarpeta, estilo.opcionPegatina, pegatina === x.id && estilo.opcionCarpetaElegida, !abierta && estilo.opcionBloqueada]}
+            >
+              {abierta ? <Text style={estilo.glifoOpcion}>{glifos[x.id]}</Text> : <Candado tamano={13} />}
+            </Pressable>
+          );
+        })}
       </View>
       <Boton texto={inicial === undefined ? t('Crear carpeta') : t('Guardar')} fondo={color.pink} onPress={crear} />
       {onBorrar && <Boton texto={t('Borrar carpeta')} fondo={color.orange} onPress={() => setBorrando(true)} />}
@@ -728,6 +783,14 @@ const estilo = StyleSheet.create({
   titulo: { fontFamily: letra.rotulador, fontSize: 22, color: color.royal },
   fila: { flexDirection: 'row', gap: 10 },
   opcion: { flex: 1, paddingHorizontal: 4 },
+  rotuloOpciones: { fontFamily: letra.rotulador, fontSize: 15, color: color.royal },
+  opcionesCarpeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  opcionCarpeta: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 34, paddingHorizontal: 10, borderWidth: 2, borderColor: color.ink, borderRadius: 99, backgroundColor: '#fff' },
+  opcionPegatina: { width: 40, paddingHorizontal: 0, justifyContent: 'center' },
+  opcionCarpetaElegida: { backgroundColor: color.yellow, borderWidth: 4 },
+  opcionBloqueada: { opacity: 0.55, borderStyle: 'dashed', backgroundColor: color.sombra },
+  textoOpcionCarpeta: { fontFamily: letra.fuerte, fontSize: 12, color: color.ink },
+  glifoOpcion: { fontSize: 20, color: color.ink },
   elegido: { flex: 1, paddingHorizontal: 4, borderWidth: 4 },
   campo: {
     borderWidth: 2,

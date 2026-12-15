@@ -3,6 +3,12 @@ import { BricolageGrotesque_500Medium, BricolageGrotesque_800ExtraBold } from '@
 import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
 import { GochiHand_400Regular } from '@expo-google-fonts/gochi-hand';
 import { Kalam_400Regular } from '@expo-google-fonts/kalam';
+import { PatrickHand_400Regular } from '@expo-google-fonts/patrick-hand';
+import { IndieFlower_400Regular } from '@expo-google-fonts/indie-flower';
+import { ShadowsIntoLight_400Regular } from '@expo-google-fonts/shadows-into-light';
+import { AmaticSC_400Regular } from '@expo-google-fonts/amatic-sc';
+import { ArchitectsDaughter_400Regular } from '@expo-google-fonts/architects-daughter';
+import { ReenieBeanie_400Regular } from '@expo-google-fonts/reenie-beanie';
 import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -14,6 +20,9 @@ import { useCommitsRepo, useGithub } from './src/github';
 import { ElegirRepo } from './src/repos';
 import { Caja, ConApuntes, VentanaApunte } from './src/apuntes';
 import { useAvisos } from './src/avisos';
+import { AvisoLogro } from './src/avisoLogro';
+import { PantallaLogros } from './src/pantallaLogros';
+import { useLogros } from './src/progreso';
 import { BANDEJA, BandejaDibujo, VentanaBandeja } from './src/bandeja';
 import { Bienvenida, Portada } from './src/bienvenida';
 import { Apunte, Carpeta, Estado, estados, ordenar, Postit, useTablero } from './src/datos';
@@ -35,6 +44,12 @@ export default function App() {
     Caveat_600SemiBold,
     Kalam_400Regular,
     GochiHand_400Regular,
+    PatrickHand_400Regular,
+    IndieFlower_400Regular,
+    ShadowsIntoLight_400Regular,
+    AmaticSC_400Regular,
+    ArchitectsDaughter_400Regular,
+    ReenieBeanie_400Regular,
   });
   const idioma = useIdioma();
   const { usuario, comprobada, entrar, crearCuenta, salir, eliminarCuenta, cambiarClave } = useSesion();
@@ -44,11 +59,14 @@ export default function App() {
   // En el saludo solo cabe el nombre de pila.
   const nombrePila = perfil.nombre?.split(' ')[0];
   const tablero = useTablero(usuario?.uid);
+  // Puntos, retos y niveles: se cuentan solos según completas tareas.
+  const logros = useLogros(usuario?.uid, tablero, !!github.usuario, comprobada && tablero.cargado && !tablero.dudoso);
   const avisos = useAvisos(tablero.postits, comprobada && tablero.cargado && !tablero.dudoso);
   const ordenador = useWindowDimensions().width >= ANCHO_ORDENADOR;
   const [abierta, setAbierta] = useState<string | null>(null);
   const [stats, setStats] = useState(false); // de la carpeta abierta o, en el inicio, de todo
   const [ajustes, setAjustes] = useState(false);
+  const [verLogros, setVerLogros] = useState(false);
   const [apartado, setApartado] = useState<Apartado>(); // la pantalla abierta dentro de Ajustes
   const [nuevaCarpeta, setNuevaCarpeta] = useState(false);
   const [ventana, setVentana] = useState<{ postit?: Postit; estado?: Estado } | null>(null);
@@ -86,6 +104,7 @@ export default function App() {
     setAbierta(null);
     setStats(false);
     setAjustes(false);
+    setVerLogros(false);
     setApartado(undefined);
   }, [usuario]);
 
@@ -95,8 +114,9 @@ export default function App() {
   };
 
   // Desde los menús se va a las pantallas generales, nunca a las de una carpeta.
-  const irA = (pantalla: 'inicio' | 'stats' | 'ajustes') => {
+  const irA = (pantalla: 'inicio' | 'stats' | 'ajustes' | 'logros') => {
     setAbierta(null);
+    setVerLogros(pantalla === 'logros');
     setStats(pantalla === 'stats');
     setAjustes(pantalla === 'ajustes');
     setApartado(undefined);
@@ -109,13 +129,14 @@ export default function App() {
       else if (cajon) setCajon(false);
       else if (ajustes && apartado) setApartado(undefined);
       else if (ajustes) setAjustes(false);
+      else if (verLogros) setVerLogros(false);
       else if (stats) setStats(false);
       else if (abierta) setAbierta(null);
       else return false;
       return true;
     });
     return () => oyente.remove();
-  }, [abierta, ajustes, apartado, cajon, stats, tutorial]);
+  }, [abierta, ajustes, apartado, cajon, stats, tutorial, verLogros]);
 
   if ((!letrasListas && !errorLetras) || (!tablero.cargado && !usuario)) return null;
 
@@ -166,6 +187,7 @@ export default function App() {
               indice={c.color ?? i}
               pendientes={pendientesDe(c.id)}
               completadas={completadasDe(c.id)}
+              pegatina={c.pegatina}
               onPress={() => setAbierta(c.id)}
               onEditar={() => setEditando(c)}
               dobleClic={ordenador && Platform.OS === 'web'}
@@ -195,7 +217,7 @@ export default function App() {
 
   const tituloCarpeta = carpeta && (
     <View>
-      <Titulo>{carpeta.nombre}</Titulo>
+      <Titulo tipo={carpeta.titulo} pegatina={carpeta.pegatina}>{carpeta.nombre}</Titulo>
       {ordenador && <Text style={estilo.ayuda}>{t('(arrastra el post-it para cambiar su estado)')}</Text>}
     </View>
   );
@@ -294,6 +316,15 @@ export default function App() {
     </View>
   );
 
+  const pantallaLogros = verLogros && (
+    <View style={estilo.llena}>
+      <PantallaLogros progreso={logros.progreso} />
+      <View style={estilo.volver}>
+        <Boton texto="‹" etiqueta={t('Volver')} fondo={color.violet} redondo onPress={() => setVerLogros(false)} />
+      </View>
+    </View>
+  );
+
   const pantallaAjustes = ajustes && (
     <View style={estilo.llena}>
       <Ajustes
@@ -349,23 +380,25 @@ export default function App() {
                   )}
                 </View>
                 <View style={estilo.nav}>
-                  <Boton texto={t('Inicio')} fondo={color.yellow} marcado={!abierta && !stats && !ajustes} onPress={() => irA('inicio')} />
+                  <Boton texto={t('Inicio')} fondo={color.yellow} marcado={!abierta && !stats && !ajustes && !verLogros} onPress={() => irA('inicio')} />
                   <View ref={marcar('stats')} collapsable={false}>
                     <Boton texto={t('Stats')} fondo={color.violet} marcado={stats && !abierta && !ajustes} onPress={() => irA('stats')} />
                   </View>
+                  <Boton texto={t('Logros')} fondo={color.orange} marcado={verLogros} onPress={() => irA('logros')} />
                   <Resumen postits={tablero.postits} />
                   <Boton texto={t('Ajustes')} fondo={color.pink} marcado={ajustes} onPress={() => irA('ajustes')} style={estilo.abajo} />
                 </View>
               </View>
-              {pantallaAjustes || pantallaStats || proyecto || inicio}
+              {pantallaLogros || pantallaAjustes || pantallaStats || proyecto || inicio}
             </View>
           ) : (
             <View style={estilo.llena}>
-              {pantallaAjustes || pantallaStats || proyecto || inicio}
+              {pantallaLogros || pantallaAjustes || pantallaStats || proyecto || inicio}
               <Pestana marca={marcar('cuenta')} onAbrir={() => setCajon(true)} />
             </View>
           )}
         </Pizarra>
+        <AvisoLogro aviso={logros.avisos[0]} onFin={logros.descartar} />
 
         {!ordenador && (
           <Cajon
@@ -375,12 +408,14 @@ export default function App() {
             nombre={nombrePila}
             foto={perfil.foto}
             postits={tablero.postits}
-            enInicio={!abierta && !stats && !ajustes}
+            enInicio={!abierta && !stats && !ajustes && !verLogros}
             onInicio={() => irA('inicio')}
             enStats={stats && !abierta && !ajustes}
             onStats={() => irA('stats')}
             enAjustes={ajustes}
             onAjustes={() => irA('ajustes')}
+            enLogros={verLogros}
+            onLogros={() => irA('logros')}
             onLogin={() => abrirAcceso(false)}
           />
         )}
@@ -427,6 +462,7 @@ export default function App() {
         )}
         {apunte && (
           <VentanaApunte
+            nivel={logros.progreso.nivel}
             apunte={apunte.nota}
             onGuardar={(datos) => {
               if (apunte.nota) return tablero.cambiarApunte(apunte.nota.id, datos);
@@ -450,6 +486,7 @@ export default function App() {
           <VentanaCarpeta
             // De partida se propone un color distinto al de la carpeta anterior.
             colorInicial={tablero.carpetas.length % coloresCarpeta.length}
+            nivel={logros.progreso.nivel}
             onGuardar={tablero.crearCarpeta}
             onCerrar={() => setNuevaCarpeta(false)}
           />
@@ -458,7 +495,10 @@ export default function App() {
           <VentanaCarpeta
             inicial={editando.nombre}
             colorInicial={editando.color ?? tablero.carpetas.findIndex((c) => c.id === editando.id) % coloresCarpeta.length}
-            onGuardar={(nombre, tono) => tablero.cambiarCarpeta(editando.id, { nombre, color: tono })}
+            tituloInicial={editando.titulo}
+            pegatinaInicial={editando.pegatina}
+            nivel={logros.progreso.nivel}
+            onGuardar={(nombre, tono, titulo, pegatina) => tablero.cambiarCarpeta(editando.id, { nombre, color: tono, titulo, pegatina })}
             onBorrar={() => tablero.borrarCarpeta(editando.id)}
             onCerrar={() => setEditando(null)}
           />

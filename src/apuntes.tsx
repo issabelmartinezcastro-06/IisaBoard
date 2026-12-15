@@ -1,27 +1,34 @@
 // Notas escritas a boli que se dejan donde se quiera, en el inicio o dentro de una carpeta.
-import { Clave, t } from './idioma';
+import { idiomaActual, t } from './idioma';
 import { MutableRefObject, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, TextStyle, useWindowDimensions, View } from 'react-native';
 import { Apunte, Letra, Papel, Tinta, Carpeta } from './datos';
-import { Boton } from './piezas';
+import { Boton, Candado } from './piezas';
+import { categorias, desbloqueado, nombreEn, objetos } from './logros';
+import { fondoPapel, fuentes, tonosTinta } from './personalizar';
 import { ANCHO_ORDENADOR, color, letra } from './tema';
 import { BANDEJA } from './bandeja';
 import { ElegirCarpeta, Ventana } from './ventanas';
 import { Text, TextInput } from './texto';
 
-const papeles: { id: Papel; nombre: Clave; ancho: number; alto: number }[] = [
-  { id: 'alargada', nombre: 'Alargada', ancho: 320, alto: 96 },
-  { id: 'corta', nombre: 'Corta', ancho: 150, alto: 156 },
-  { id: 'celo', nombre: 'Con celo', ancho: 150, alto: 144 },
-];
-const letras: { id: Letra; nombre: Clave; familia: string; tamano: number }[] = [
-  { id: 'caveat', nombre: 'Cursiva', familia: 'Caveat_600SemiBold', tamano: 20 },
-  { id: 'kalam', nombre: 'Redonda', familia: 'Kalam_400Regular', tamano: 15 },
-  { id: 'gochi', nombre: 'Imprenta', familia: 'GochiHand_400Regular', tamano: 18 },
-];
-const tintas: { id: Tinta; nombre: Clave; tono: string }[] = [
-  { id: 'negro', nombre: 'Boli negro', tono: color.ink },
-  { id: 'azul', nombre: 'Boli azul', tono: color.royal },
+type Hoja = {
+  id: Papel;
+  ancho: number;
+  alto: number;
+  sujecion: 'anillas' | 'celo' | 'nada';
+  rejilla: 'renglones' | 'cuadros' | 'puntos' | 'lisa';
+  anillas?: number;
+};
+const papeles: Hoja[] = [
+  { id: 'alargada', ancho: 320, alto: 96, sujecion: 'anillas', rejilla: 'renglones', anillas: 7 },
+  { id: 'corta', ancho: 150, alto: 156, sujecion: 'anillas', rejilla: 'renglones', anillas: 4 },
+  { id: 'celo', ancho: 150, alto: 144, sujecion: 'celo', rejilla: 'renglones' },
+  { id: 'cuadros', ancho: 150, alto: 156, sujecion: 'celo', rejilla: 'cuadros' },
+  { id: 'puntos', ancho: 320, alto: 96, sujecion: 'anillas', rejilla: 'puntos', anillas: 7 },
+  { id: 'lisa', ancho: 150, alto: 144, sujecion: 'nada', rejilla: 'lisa' },
+  { id: 'pergamino', ancho: 150, alto: 156, sujecion: 'nada', rejilla: 'renglones' },
+  { id: 'rosa', ancho: 320, alto: 96, sujecion: 'anillas', rejilla: 'renglones', anillas: 7 },
+  { id: 'menta', ancho: 150, alto: 156, sujecion: 'anillas', rejilla: 'renglones', anillas: 4 },
 ];
 
 const TOPE = 8; // lo más arriba que puede quedar una nota
@@ -58,27 +65,27 @@ function colocar(apuntes: Apunte[], anchoArea: number, altos: Record<string, num
 }
 
 const estiloTexto = (apunte: { letra: Letra; tinta: Tinta }) => {
-  const l = letras.find((x) => x.id === apunte.letra) ?? letras[0];
-  const t = tintas.find((x) => x.id === apunte.tinta) ?? tintas[0];
-  return { fontFamily: l.familia, fontSize: l.tamano, lineHeight: 24, color: t.tono };
+  const l = fuentes[apunte.letra] ?? fuentes.caveat;
+  return { fontFamily: l.familia, fontSize: l.tamano, lineHeight: 24, color: tonosTinta[apunte.tinta] ?? color.ink };
 };
 
-// La hoja: libreta con anillas (alargada o corta) o suelta y pegada con celo.
+// La hoja: libreta con anillas, suelta y pegada con celo, o de otros tipos que se desbloquean.
 function Hoja({ papel, children }: { papel: Papel; children: React.ReactNode }) {
-  const conCelo = papel === 'celo';
-  const { alto } = papeles.find((p) => p.id === papel) ?? papeles[0];
+  const conf = papeles.find((p) => p.id === papel) ?? papeles[0];
+  const conCelo = conf.sujecion === 'celo';
+  const rejilla = conf.rejilla;
   return (
-    <View style={[estilo.hoja, { minHeight: alto }, conCelo && estilo.torcida]}>
+    <View style={[estilo.hoja, { minHeight: conf.alto }, fondoPapel[papel] ? { backgroundColor: fondoPapel[papel] } : null, conCelo && estilo.torcida]}>
       <View style={estilo.renglones} pointerEvents="none">
-        {Array.from({ length: 40 }, (_, i) => (
-          <View key={i} style={estilo.renglon} />
-        ))}
+        {rejilla !== 'lisa' &&
+          Array.from({ length: 40 }, (_, i) => <View key={i} style={[estilo.renglon, rejilla === 'puntos' && estilo.punteado]} />)}
+        {rejilla === 'cuadros' &&
+          Array.from({ length: 16 }, (_, i) => <View key={`v${i}`} style={[estilo.vertical, { left: 10 + i * 24 }]} />)}
       </View>
-      {conCelo ? (
-        <View style={estilo.celo} />
-      ) : (
+      {conf.sujecion === 'celo' && <View style={estilo.celo} />}
+      {conf.sujecion === 'anillas' && (
         <View style={estilo.anillas}>
-          {Array.from({ length: papel === 'alargada' ? 7 : 4 }, (_, i) => (
+          {Array.from({ length: conf.anillas ?? 4 }, (_, i) => (
             <View key={i} style={estilo.anilla} />
           ))}
         </View>
@@ -254,8 +261,10 @@ export function VentanaApunte({
   onBorrar,
   onPasar,
   carpetas,
+  nivel,
   onCerrar,
 }: {
+  nivel: number; // lo que se puede elegir depende del nivel
   // Convierte en post-it una nota ya creada. Sin carpetaId, va donde está la nota.
   onPasar: (texto: string, carpetaId?: string) => void;
   carpetas?: Carpeta[]; // solo en las notas del inicio: se elige entre bandeja o carpeta
@@ -281,17 +290,28 @@ export function VentanaApunte({
     onCerrar();
   };
 
-  const opcion = (id: string, nombre: string, elegida: boolean, elegir: () => void, muestra: TextStyle = { fontFamily: letra.fuerte, fontSize: 14 }) => (
-    <Pressable
-      key={id}
-      accessibilityRole="button"
-      accessibilityState={{ selected: elegida }}
-      onPress={elegir}
-      style={[estilo.opcion, elegida && estilo.opcionElegida]}
-    >
-      <Text style={[estilo.textoOpcion, muestra]}>{nombre}</Text>
-    </Pressable>
-  );
+  const opcion = (id: string, nombre: string, elegida: boolean, elegir: () => void, muestra: TextStyle = { fontFamily: letra.fuerte, fontSize: 14 }, requiere = 1) => {
+    const abierta = nivel >= requiere;
+    return (
+      <Pressable
+        key={id}
+        accessibilityRole="button"
+        accessibilityLabel={abierta ? nombre : `${nombre}. ${t('Se desbloquea en el nivel {n}', { n: requiere })}`}
+        accessibilityState={{ selected: elegida, disabled: !abierta }}
+        onPress={() => abierta && elegir()}
+        style={[estilo.opcion, elegida && estilo.opcionElegida, !abierta && estilo.bloqueada]}
+      >
+        {abierta ? (
+          <Text style={[estilo.textoOpcion, muestra]}>{nombre}</Text>
+        ) : (
+          <View style={estilo.candadoFila}>
+            <Candado tamano={14} />
+            <Text style={estilo.nivelOpcion}>{t('Nv {n}', { n: requiere })}</Text>
+          </View>
+        )}
+      </Pressable>
+    );
+  };
 
   if (pasando === 'donde') {
     return (
@@ -322,23 +342,30 @@ export function VentanaApunte({
         onChangeText={setTexto}
         style={[estilo.campo, estiloTexto({ letra: tipo, tinta })]}
       />
-      <View style={estilo.fila}>{papeles.map((p) => opcion(p.id, t(p.nombre), papel === p.id, () => setPapel(p.id)))}</View>
-      <View style={estilo.fila}>{letras.map((l) =>
-          opcion(l.id, t(l.nombre), tipo === l.id, () => setTipo(l.id), { fontFamily: l.familia, fontSize: l.tamano }),
-        )}</View>
+      <View style={estilo.fila}>
+        {objetos.filter((x) => x.categoria === 'papel').map((x) => opcion(x.id, nombreEn(x.nombre, idiomaActual()), papel === x.id, () => setPapel(x.id as Papel), undefined, x.nivel))}
+      </View>
+      <View style={estilo.fila}>
+        {objetos.filter((x) => x.categoria === 'letra').map((x) =>
+          opcion(x.id, nombreEn(x.nombre, idiomaActual()), tipo === x.id, () => setTipo(x.id as Letra), { fontFamily: fuentes[x.id].familia, fontSize: fuentes[x.id].tamano }, x.nivel),
+        )}
+      </View>
       <View style={estilo.tintas}>
-        {tintas.map((tinta_) => (
-          <Pressable
-            key={tinta_.id}
-            accessibilityRole="button"
-            accessibilityLabel={t(tinta_.nombre)}
-            accessibilityState={{ selected: tinta === tinta_.id }}
-            onPress={() => setTinta(tinta_.id)}
-            style={[estilo.circulo, tinta === tinta_.id && estilo.circuloElegido]}
-          >
-            <View style={[estilo.gota, { backgroundColor: tinta_.tono }]} />
-          </Pressable>
-        ))}
+        {objetos.filter((x) => x.categoria === 'tinta').map((x) => {
+          const abierta = desbloqueado(x, nivel);
+          return (
+            <Pressable
+              key={x.id}
+              accessibilityRole="button"
+              accessibilityLabel={abierta ? nombreEn(x.nombre, idiomaActual()) : t('Se desbloquea en el nivel {n}', { n: x.nivel })}
+              accessibilityState={{ selected: tinta === x.id, disabled: !abierta }}
+              onPress={() => abierta && setTinta(x.id as Tinta)}
+              style={[estilo.circulo, tinta === x.id && estilo.circuloElegido, !abierta && estilo.bloqueada]}
+            >
+              {abierta ? <View style={[estilo.gota, { backgroundColor: tonosTinta[x.id] }]} /> : <Candado tamano={14} />}
+            </Pressable>
+          );
+        })}
       </View>
       <Boton texto={t('Guardar nota')} fondo={color.pink} onPress={guardar} />
       {apunte && (
@@ -393,6 +420,8 @@ const estilo = StyleSheet.create({
   torcida: { backgroundColor: '#fff', transform: [{ rotate: '-2deg' }] },
   renglones: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   renglon: { height: 24, borderBottomWidth: 1, borderBottomColor: '#bcd6ea' },
+  punteado: { borderStyle: 'dotted', borderBottomWidth: 2, borderBottomColor: '#8fb3cf' },
+  vertical: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: '#bcd6ea' },
   anillas: { position: 'absolute', top: -7, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
   anilla: { width: 10, height: 15, borderRadius: 6, borderWidth: 2, borderColor: '#6f7682', backgroundColor: '#fff' },
   celo: {
@@ -414,9 +443,13 @@ const estilo = StyleSheet.create({
     padding: 10,
     textAlignVertical: 'top',
   },
-  fila: { flexDirection: 'row', gap: 8 },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  bloqueada: { opacity: 0.55, borderStyle: 'dashed', backgroundColor: color.sombra },
+  candadoFila: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24 },
+  nivelOpcion: { fontFamily: letra.fuerte, fontSize: 12, color: color.ink },
   opcion: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: '30%',
     alignItems: 'center',
     paddingVertical: 7,
     borderWidth: 2,
@@ -426,7 +459,7 @@ const estilo = StyleSheet.create({
   },
   opcionElegida: { backgroundColor: color.yellow, borderWidth: 4, paddingVertical: 5 },
   textoOpcion: { lineHeight: 24, color: color.ink },
-  tintas: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
+  tintas: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
   circulo: {
     width: 36,
     height: 36,

@@ -6,7 +6,7 @@ import { nube } from './firebase';
 export type Estado = 'pendiente' | 'proceso' | 'hecho';
 export const estados: Estado[] = ['pendiente', 'proceso', 'hecho'];
 
-export type Carpeta = { id: string; nombre: string; color?: number; repo?: string }; // repo: «usuario/nombre» en GitHub; vacío, ninguno
+export type Carpeta = { id: string; nombre: string; color?: number; repo?: string; titulo?: string; pegatina?: string }; // repo: «usuario/nombre» en GitHub; vacío, ninguno
 export type Postit = {
   id: string;
   carpetaId: string;
@@ -18,9 +18,9 @@ export type Postit = {
   completado?: number; // cuándo pasó a "hecho"; los antiguos no lo tienen
 };
 
-export type Papel = 'alargada' | 'corta' | 'celo';
-export type Letra = 'caveat' | 'kalam' | 'gochi';
-export type Tinta = 'negro' | 'azul';
+export type Papel = 'alargada' | 'corta' | 'celo' | 'cuadros' | 'puntos' | 'lisa' | 'pergamino' | 'rosa' | 'menta';
+export type Letra = 'caveat' | 'kalam' | 'gochi' | 'patrick' | 'indie' | 'sombras' | 'amatic' | 'arquitecta' | 'reenie';
+export type Tinta = 'negro' | 'azul' | 'rojo' | 'verde' | 'violeta' | 'rosa' | 'naranja' | 'turquesa' | 'dorado';
 // Nota a boli que se deja donde se quiera. x va de 0 a 1 sobre el hueco libre; y, en puntos desde arriba de la zona de notas.
 export type Apunte = {
   id: string;
@@ -132,8 +132,8 @@ export function useTablero(uid?: string) {
     ...tablero,
     cargado: uid ? remotoListo : localCargado,
     dudoso: !!uid && !!remoto.dudoso,
-    crearCarpeta: (nombre: string, color: number) => {
-      const carpeta = { id: nuevoId(), nombre, color };
+    crearCarpeta: (nombre: string, color: number, titulo?: string, pegatina?: string) => {
+      const carpeta: Carpeta = { id: nuevoId(), nombre, color, ...(titulo ? { titulo } : {}), ...(pegatina ? { pegatina } : {}) };
       if (uid) setDoc(documento(uid, 'carpetas', carpeta.id), carpeta).catch(avisar);
       else setLocal((t) => ({ ...t, carpetas: [...t.carpetas, carpeta] }));
     },

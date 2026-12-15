@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentRef, ReactNode, Ref, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import { color, colorEstado, coloresCarpeta, letra } from './tema';
+import { glifos } from './personalizar';
 import { Estado, fechaCorta, Postit } from './datos';
 import { LETRA_GRANDE, Text, useEscalaLetra } from './texto';
 
@@ -244,18 +245,62 @@ export function Resumen({ postits }: { postits: Postit[] }) {
   );
 }
 
-export function Titulo({ children }: { children: string }) {
+// Candado dibujado con formas, para lo que aún no se ha desbloqueado.
+export function Candado({ tamano = 18 }: { tamano?: number }) {
+  return (
+    <View style={{ width: tamano, height: tamano * 1.1, alignItems: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View
+        style={{
+          width: tamano * 0.5,
+          height: tamano * 0.45,
+          borderWidth: 2,
+          borderBottomWidth: 0,
+          borderColor: color.ink,
+          borderTopLeftRadius: tamano,
+          borderTopRightRadius: tamano,
+        }}
+      />
+      <View style={{ width: tamano, height: tamano * 0.62, borderWidth: 2, borderColor: color.ink, borderRadius: 3, backgroundColor: color.yellow }} />
+    </View>
+  );
+}
+
+export function Titulo({ children, tipo, pegatina }: { children: string; tipo?: string; pegatina?: string }) {
   // Una palabra muy larga no puede partirse y se metería debajo del botón de volver.
   const larga = children.split(' ').some((palabra) => palabra.length > 11);
+  const conCaja = tipo === 'cinta' || tipo === 'burbuja';
   return (
     <View style={estilo.titulo}>
-      <View>
-        <Text style={[estilo.textoTitulo, larga && estilo.tituloLargo]}>{children}</Text>
+      <View style={[tipo === 'cinta' && estilo.tituloCinta, tipo === 'burbuja' && estilo.tituloBurbuja, conCaja && { marginHorizontal: 50 }]}>
+        <Text
+          style={[
+            estilo.textoTitulo,
+            larga && estilo.tituloLargo,
+            conCaja && { paddingHorizontal: 14 },
+            tipo === 'sombra' && estilo.tituloSombra,
+            tipo === 'dorado' && estilo.tituloDorado,
+          ]}
+        >
+          {children}
+        </Text>
+        {!!pegatina && glifos[pegatina] && (
+          <Text style={estilo.pegatinaTitulo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {glifos[pegatina]}
+          </Text>
+        )}
         <Estrella tono={color.yellow} tamano={20} style={{ top: -4, right: 30 }} />
         <Estrella tono={color.violet} tamano={14} retraso={900} style={{ top: 22, right: 18 }} />
         <Estrella tono={color.mint} tamano={16} retraso={1700} style={{ top: 0, left: 34 }} />
+        {tipo === 'estrellado' && (
+          <>
+            <Estrella tono={color.pink} tamano={18} retraso={400} style={{ top: 26, left: 22 }} />
+            <Estrella tono={color.sky} tamano={13} retraso={1300} style={{ top: -6, left: '48%' }} />
+            <Estrella tono={color.orange} tamano={15} retraso={2100} style={{ bottom: -4, right: '40%' }} />
+          </>
+        )}
       </View>
       <View style={estilo.subrayado} />
+      {tipo === 'subrayado' && <View style={[estilo.subrayado, { marginTop: 3, width: 110 }]} />}
     </View>
   );
 }
@@ -265,10 +310,12 @@ export function CarpetaDibujo({
   indice,
   pendientes,
   completadas,
+  pegatina,
   onPress,
   onEditar,
   dobleClic,
 }: {
+  pegatina?: string;
   nombre: string;
   indice: number;
   pendientes?: number;
@@ -316,6 +363,7 @@ export function CarpetaDibujo({
           {nombre}
         </Text>
       </View>
+      {!!pegatina && glifos[pegatina] && <Text style={estilo.pegatinaCarpeta}>{glifos[pegatina]}</Text>}
       <View style={estilo.pinzaCarpeta} />
       {!!(pendientes || completadas) && (
         <View style={estilo.contador}>
@@ -590,6 +638,12 @@ const estilo = StyleSheet.create({
   titulo: { alignItems: 'center', marginTop: 8 },
   textoTitulo: { fontFamily: letra.rotulador, fontSize: 30, color: color.royal, textAlign: 'center', paddingHorizontal: 56 },
   tituloLargo: { fontSize: 22 },
+  tituloCinta: { backgroundColor: 'rgba(255,179,204,0.9)', borderRadius: 3, transform: [{ rotate: '-1.5deg' }], paddingVertical: 2 },
+  tituloBurbuja: { backgroundColor: color.papel, borderWidth: 2, borderColor: color.royal, borderRadius: 22, paddingVertical: 2 },
+  tituloSombra: { textShadowColor: color.sky, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0 },
+  tituloDorado: { color: '#b8860b', textShadowColor: color.ink, textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 1 },
+  pegatinaTitulo: { position: 'absolute', left: -2, top: -2, fontSize: 30, color: color.pink, transform: [{ rotate: '-14deg' }], textShadowColor: color.ink, textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 1 },
+  pegatinaCarpeta: { position: 'absolute', left: 9, top: '20%', fontSize: 22, color: color.yellow, transform: [{ rotate: '-12deg' }], textShadowColor: color.ink, textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 1 },
   subrayado: { width: 140, height: 3, borderRadius: 2, backgroundColor: color.royal, transform: [{ rotate: '-1deg' }] },
   carpeta: { width: '100%', maxWidth: 180, aspectRatio: 1.5, marginTop: 14 },
   pestana: {

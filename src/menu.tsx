@@ -46,6 +46,8 @@ export function Cajon({
   onStats,
   enAjustes,
   onAjustes,
+  enLogros,
+  onLogros,
   onLogin,
 }: {
   abierto: boolean;
@@ -60,6 +62,8 @@ export function Cajon({
   onStats: () => void;
   enAjustes: boolean;
   onAjustes: () => void;
+  enLogros: boolean;
+  onLogros: () => void;
   onLogin: () => void;
 }) {
   // Sigue dibujado mientras sale, para que se vea cómo se cierra.
@@ -108,6 +112,7 @@ export function Cajon({
         </View>
         <Boton texto={t('Inicio')} fondo={color.yellow} marcado={enInicio} onPress={ir(onInicio)} />
         <Boton texto={t('Stats')} fondo={color.violet} marcado={enStats} onPress={ir(onStats)} />
+        <Boton texto={t('Logros')} fondo={color.orange} marcado={enLogros} onPress={ir(onLogros)} />
         {/* La cuenta está dentro de Ajustes. */}
         {conSesion ? (
           <Boton texto={t('Ajustes')} fondo={color.pink} marcado={enAjustes} onPress={ir(onAjustes)} />
